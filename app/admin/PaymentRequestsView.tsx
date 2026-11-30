@@ -74,7 +74,9 @@ export function PaymentRequestsView({ me }: { me: any }) {
                     )}
                   </td>
                   <td className="px-4 py-3 text-white font-semibold">
-                    {r.type === 'withdraw' ? `🪙 ${r.amount}` : `UTR: ${r.utr}`}
+                    {r.type === 'withdraw' ? `🪙 ${r.amount}` : (
+                      <span>{r.amount ? `🪙 ${r.amount} • ` : ''}UTR: {r.utr}</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-white/70 min-w-[250px] whitespace-normal break-words" title={r.bank_details}>
                     {r.bank_details || '—'}
