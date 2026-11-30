@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Maximize, Minimize, Search } from "lucide-react";
 import { apiFetch } from "../../lib/supabase";
-import { inr } from "../../lib/data";
 import { useStore } from "../../lib/store";
 import type { JiliGameInfo } from "../../lib/server/jili";
 import type { Nav } from "../nav";
@@ -110,10 +109,10 @@ function JiliThumb({ g }: { g: JiliGameInfo }) {
 /** One JILI game, full screen inside the app: with coins (settled after every round) or free play. */
 export function JiliGame({ nav, uid, title, demo = true, provider = "jili" }: { nav: Nav; uid: string; title: string; demo?: boolean; provider?: "jili" | "matka" }) {
   const brand = provider === "matka" ? "Bharat Matka" : "JILI";
-  const { total, refresh, showToast } = useStore();
+  const { refresh, showToast } = useStore();
   const [ready, setReady] = useState<boolean | null>(null); // real-coin play set up on the server?
-  // A coins-only game (Bharat Matka, some JILI games) has nothing to choose: it opens with coins straight away.
-  const [mode, setMode] = useState<"coins" | "free" | null>(demo ? null : "coins");
+  // Open directly with coins — no intermediate "choose how to play" screen.
+  const [mode, setMode] = useState<"coins" | "free">("coins");
   const [url, setUrl] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [fullscreen, setFullscreen] = useState(false);
@@ -150,8 +149,8 @@ export function JiliGame({ nav, uid, title, demo = true, provider = "jili" }: { 
     if (!demo) return; // coins only: the launch itself says if it can't
     apiFetch(`/api/jili/launch?check=1&p=${provider}`).then((r) => r.json()).then((j: { ready?: boolean }) => setReady(!!j.ready)).catch(() => setReady(false));
   }, [provider, demo]);
-  // Without real-coin play on this server, go straight to free play.
-  useEffect(() => { if (ready === false && mode === null && demo) setMode("free"); }, [ready, mode, demo]);
+  // Without real-coin play on this server, fall back to free play.
+  useEffect(() => { if (ready === false && demo) setMode("free"); }, [ready, demo]);
 
   useEffect(() => {
     if (!mode) return;
@@ -199,21 +198,7 @@ export function JiliGame({ nav, uid, title, demo = true, provider = "jili" }: { 
         )}
       </div>
       <div className="relative flex-1 min-h-0">
-        {mode === null ? (
-          <div className="absolute inset-0 grid place-items-center px-6">
-            <div className="w-full max-w-[340px] text-center">
-              <div className="text-lg font-bold">{title}</div>
-              <div className="text-xs text-white/55 mt-1">{brand} • choose how to play</div>
-              <button onClick={() => setMode("coins")} disabled={ready !== true} className="btn-green w-full rounded-2xl py-3.5 mt-6 font-semibold disabled:opacity-50">
-                Play with coins <span className="opacity-80 font-normal">• {inr(total)}</span>
-              </button>
-              <div className="text-[11px] text-white/45 mt-1.5">Every round&apos;s win or loss goes directly to your coins and Game History</div>
-              {demo
-                ? <button onClick={() => setMode("free")} className="btn-ghost w-full rounded-2xl py-3 mt-4 text-sm">Free play (practice credits)</button>
-                : <div className="text-[11px] text-white/45 mt-4">{brand} offers this game with coins only — no free play.</div>}
-            </div>
-          </div>
-        ) : url ? (
+        {url ? (
           <iframe src={url} title={title} className="absolute inset-0 w-full h-full border-0" allow="autoplay; fullscreen" allowFullScreen />
         ) : (
           <div className="absolute inset-0 grid place-items-center text-center px-6">
