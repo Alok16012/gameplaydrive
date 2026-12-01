@@ -2,7 +2,7 @@
 
 import { useActiveGame } from "../../lib/rejoin";
 import { useEffect, useState } from "react";
-import { Bell, ChevronRight, Gamepad2, Plus, Search, Trophy, Users, X, Copy, Wallet as WalletIcon, Gift, Star } from "lucide-react";
+import { ArrowDownLeft, Bell, ChevronRight, Gamepad2, Plus, Search, Trophy, Users, X, Copy, Wallet as WalletIcon, Gift, Star } from "lucide-react";
 import { LOBBY_GAMES, NOTIFICATIONS, POKER_TABLES, RUMMY_TABLES, TABLES, TEEN_PATTI_TABLES, gameById, inr, type Game, type GameId, type Stake } from "../../lib/data";
 import { useStore } from "../../lib/store";
 import { errText, supabase } from "../../lib/supabase";
@@ -25,23 +25,31 @@ export function openGame(nav: Nav, game: Game, toast?: (m: string) => void) {
   else nav.push({ name: "lobby", game: game.id });
 }
 
-export function BalanceSummary({ onAdd }: { onAdd: () => void }) {
+export function BalanceSummary({ onAdd, onWithdraw }: { onAdd: () => void; onWithdraw: () => void }) {
   const { total } = useStore();
   return (
     <div
       className="rounded-[20px] p-4 border border-white/10"
       style={{ background: "radial-gradient(120% 100% at 100% 0%, rgba(74,222,128,.14), transparent 50%), linear-gradient(135deg,#18225a,#101743)" }}
     >
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-sm text-white/75">Coin Balance</div>
           <Money n={total} className="block text-[26px] font-semibold mt-0.5" />
+          <div className="text-[11px] text-white/50 mt-2">Virtual coins • no cash value</div>
         </div>
-        <button onClick={onAdd} className="btn-green pill px-4 py-2 text-sm flex items-center gap-1.5">
-          <Plus size={16} strokeWidth={3} /> Get Coins
-        </button>
+        <div className="flex flex-col items-stretch gap-2 shrink-0">
+          <button onClick={onAdd} className="btn-green pill px-4 py-2 text-xs sm:text-sm flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <Plus size={15} strokeWidth={3} /> Get Coins
+          </button>
+          <button
+            onClick={onWithdraw}
+            className="pill px-4 py-2 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 transition active:scale-95"
+          >
+            <ArrowDownLeft size={15} strokeWidth={2.5} /> Withdraw Coins
+          </button>
+        </div>
       </div>
-      <div className="text-[11px] text-white/50 mt-2">Virtual coins • no cash value</div>
     </div>
   );
 }
@@ -127,7 +135,7 @@ export function Home({ nav }: { nav: Nav }) {
         </div>
       </div>
 
-      <div className="mt-5"><BalanceSummary onAdd={() => nav.push({ name: "addcash" })} /></div>
+      <div className="mt-5"><BalanceSummary onAdd={() => nav.push({ name: "addcash" })} onWithdraw={() => nav.push({ name: "addcash", withdraw: true })} /></div>
 
       {visible === null ? (
         <div className="grid grid-cols-3 gap-2.5 mt-4">{[0, 1, 2].map((i) => <div key={i} className="aspect-square rounded-2xl bg-white/5 animate-pulse" />)}</div>

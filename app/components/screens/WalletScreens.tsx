@@ -116,8 +116,330 @@ export function WalletScreen({ nav }: { nav: Nav }) {
   );
 }
 
+interface WithdrawRequest {
+  id: string;
+  amount: number | null;
+  bank_details: string | null;
+  status: string;
+  created_at: string;
+}
+
+/** Dedicated Withdrawal page — available balance, eligibility, amount + bank/UPI entry, confirmation, and history. */
+function WithdrawPage({ nav }: { nav: Nav }) {
+  const { player, refresh, total, showToast, txns } = useStore();
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [withdrawMethod, setWithdrawMethod] = useState<"bank" | "upi">("bank");
+  const [acNumber, setAcNumber] = useState("");
+  const [ifsc, setIfsc] = useState("");
+  const [holderName, setHolderName] = useState("");
+  const [upiId, setUpiId] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [history, setHistory] = useState<WithdrawRequest[] | null>(null);
+
+  const loadHistory = async () => {
+    if (!player) return;
+    const { data } = await supabase()
+      .from("payment_requests")
+      .select("id, amount, bank_details, status, created_at")
+      .eq("user_id", player.id)
+      .eq("type", "withdraw")
+      .order("created_at", { ascending: false })
+      .limit(10);
+    setHistory((data as WithdrawRequest[]) ?? []);
+  };
+
+  useEffect(() => {
+    loadHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player?.id]);
+
+  const amt = parseInt(withdrawAmount, 10);
+  const validAmt = Number.isFinite(amt) && amt > 0 && amt <= total;
+  const detailsValid =
+    withdrawMethod === "bank"
+      ? Boolean(acNumber.trim() && ifsc.trim() && holderName.trim())
+      : Boolean(upiId.trim());
+  const finalBankDetails =
+    withdrawMethod === "bank"
+      ? `A/C: ${acNumber.trim()}\nIFSC: ${ifsc.trim().toUpperCase()}\nName: ${holderName.trim()}`
+      : `UPI: ${upiId.trim()}`;
+
+  const handleReview = () => {
+    if (!Number.isFinite(amt) || amt <= 0) return showToast("Please enter a valid withdrawal amount");
+    if (amt > total) return showToast("Insufficient coin balance");
+    if (!detailsValid) return showToast(withdrawMethod === "bank" ? "Please fill all bank details" : "Please enter your UPI ID");
+    setConfirming(true);
+  };
+
+  const handleConfirmWithdraw = async () => {
+    if (!player || !validAmt || !detailsValid) return;
+    setSubmitting(true);
+    const { error } = await supabase().from("payment_requests").insert({
+      user_id: player.id,
+      type: "withdraw",
+      amount: amt,
+      bank_details: finalBankDetails,
+    });
+    setSubmitting(false);
+    if (error) {
+      showToast("Failed to submit withdrawal request.");
+      return;
+    }
+    setConfirming(false);
+    setWithdrawAmount("");
+    setAcNumber("");
+    setIfsc("");
+    setHolderName("");
+    setUpiId("");
+    showToast("Withdrawal request sent. Your agent will review it soon.");
+    refresh();
+    loadHistory();
+  };
+
+  const eligible = total > 0;
+  const recentWithdrawTxns = txns.filter((t) => t.type === "withdraw").slice(0, 5);
+
+  return (
+    <div className="min-h-dvh pb-20 fadein">
+      <Header title="Withdraw Coins" onBack={nav.back} />
+      <div className="px-4 max-w-md mx-auto space-y-4">
+        {/* Available Balance & Eligibility */}
+        <div
+          className="rounded-[20px] p-4 border border-white/10"
+          style={{ background: "radial-gradient(120% 100% at 100% 0%, rgba(245,158,11,.14), transparent 55%), linear-gradient(135deg,#18225a,#101743)" }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="text-xs text-white/70">Available Coin Balance</div>
+              <Money n={total} className="block text-[26px] font-semibold mt-0.5" />
+            </div>
+            <span
+              className={`pill px-2.5 py-1 text-[11px] font-semibold border ${
+                eligible
+                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/30"
+                  : "bg-rose-500/15 text-rose-300 border-rose-400/30"
+              }`}
+            >
+              {eligible ? "Eligible to Withdraw" : "No Coins Available"}
+            </span>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] text-white/60">
+            <span>ID: <b className="font-mono text-white/90">{player?.code || "—"}</b></span>
+            <span>Agent: <b className="text-white/90">{player?.agent || "Direct"}</b></span>
+          </div>
+        </div>
+
+        {/* Withdrawal Form or Confirmation */}
+        {confirming ? (
+          <div className="card p-5 space-y-4 border border-amber-400/30">
+            <div className="flex items-center justify-between">
+              <div className="text-base font-bold text-white">Confirm Withdrawal</div>
+              <span className="text-xs text-amber-300 font-semibold">Review Details</span>
+            </div>
+            <div className="rounded-xl bg-white/5 border border-white/10 p-3.5 space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-white/50">Amount</span>
+                <span className="font-bold text-gold-300">🪙 {amt.toLocaleString("en-IN")}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/50">Method</span>
+                <span className="font-semibold text-white">{withdrawMethod === "bank" ? "Bank Transfer" : "UPI"}</span>
+              </div>
+              <div className="pt-2 border-t border-white/10">
+                <div className="text-white/50 mb-1">Payout Details</div>
+                <div className="font-mono text-white/90 whitespace-pre-line">{finalBankDetails}</div>
+              </div>
+            </div>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setConfirming(false)}
+                className="flex-1 btn-ghost py-3 rounded-xl text-xs font-semibold border border-white/10"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleConfirmWithdraw}
+                className="flex-1 btn-green py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <Check size={15} />
+                {submitting ? "Submitting..." : "Confirm & Submit"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="card p-4 space-y-4">
+            <div>
+              <label className="block text-[11px] font-semibold text-white/60 uppercase tracking-wider mb-1.5">
+                Withdrawal Amount (Coins)
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gold-400">🪙</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={withdrawAmount}
+                  onChange={(e) => setWithdrawAmount(e.target.value.replace(/\D/g, ""))}
+                  placeholder="Enter coins to withdraw"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-sm font-semibold text-white placeholder:text-white/30 focus:outline-none focus:border-amber-400/50"
+                />
+              </div>
+              <div className="flex gap-1.5 mt-2">
+                {[500, 1000, 2000, 5000].filter((v) => v <= total).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setWithdrawAmount(String(v))}
+                    className="flex-1 rounded-lg py-1.5 text-xs font-medium bg-white/10 hover:bg-white/15 text-white/80"
+                  >
+                    {v >= 1000 ? `${v / 1000}k` : v}
+                  </button>
+                ))}
+                {total > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setWithdrawAmount(String(Math.floor(total)))}
+                    className="flex-1 rounded-lg py-1.5 text-xs font-medium bg-amber-500/20 text-amber-200 border border-amber-400/30"
+                  >
+                    Max
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex bg-white/5 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setWithdrawMethod("bank")}
+                className={`flex-1 py-2 rounded-lg text-xs font-semibold transition ${
+                  withdrawMethod === "bank" ? "bg-neon-400 text-black shadow-sm" : "text-white/60"
+                }`}
+              >
+                Bank Account
+              </button>
+              <button
+                type="button"
+                onClick={() => setWithdrawMethod("upi")}
+                className={`flex-1 py-2 rounded-lg text-xs font-semibold transition ${
+                  withdrawMethod === "upi" ? "bg-neon-400 text-black shadow-sm" : "text-white/60"
+                }`}
+              >
+                UPI ID
+              </button>
+            </div>
+
+            {withdrawMethod === "bank" ? (
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-white/60 uppercase tracking-wide mb-1">Account Number</label>
+                  <input
+                    type="text"
+                    value={acNumber}
+                    onChange={(e) => setAcNumber(e.target.value)}
+                    placeholder="e.g. 1234567890"
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-neon-400/50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-white/60 uppercase tracking-wide mb-1">IFSC Code</label>
+                  <input
+                    type="text"
+                    value={ifsc}
+                    onChange={(e) => setIfsc(e.target.value)}
+                    placeholder="e.g. HDFC0001234"
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white uppercase placeholder:text-white/30 focus:outline-none focus:border-neon-400/50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-white/60 uppercase tracking-wide mb-1">Account Holder Name</label>
+                  <input
+                    type="text"
+                    value={holderName}
+                    onChange={(e) => setHolderName(e.target.value)}
+                    placeholder="e.g. Suraj Kumar"
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-neon-400/50"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-[11px] font-semibold text-white/60 uppercase tracking-wide mb-1">UPI ID</label>
+                <input
+                  type="text"
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                  placeholder="e.g. username@upi"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-neon-400/50"
+                />
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleReview}
+              disabled={!eligible || !withdrawAmount || !detailsValid}
+              className="w-full btn-green py-3.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ArrowDownLeft size={17} />
+              Continue to Confirm
+            </button>
+          </div>
+        )}
+
+        {/* Withdrawal Request History */}
+        <div className="card p-4">
+          <div className="flex items-center justify-between mb-2">
+            <div className="text-sm font-semibold text-white">Withdrawal Requests</div>
+            <button onClick={() => nav.push({ name: "txns" })} className="text-xs text-neon-400">
+              Full History
+            </button>
+          </div>
+          {history === null ? (
+            <div className="py-6 text-center text-xs text-white/40 animate-pulse">Loading withdrawal history…</div>
+          ) : history.length === 0 && recentWithdrawTxns.length === 0 ? (
+            <div className="py-6 text-center text-xs text-white/40">No withdrawal requests yet.</div>
+          ) : (
+            <div className="divide-y divide-white/5">
+              {history.map((r) => (
+                <div key={r.id} className="py-3 flex items-start justify-between gap-3 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-white">🪙 {(r.amount ?? 0).toLocaleString("en-IN")}</div>
+                    <div className="text-white/50 truncate mt-0.5">{(r.bank_details ?? "").replace(/\n/g, " • ")}</div>
+                    <div className="text-[10px] text-white/40 mt-0.5">{new Date(r.created_at).toLocaleString()}</div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase shrink-0 ${
+                      r.status === "pending"
+                        ? "bg-amber-500/15 text-amber-300"
+                        : r.status === "approved"
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : "bg-rose-500/15 text-rose-300"
+                    }`}
+                  >
+                    {r.status}
+                  </span>
+                </div>
+              ))}
+              {history.length === 0 && recentWithdrawTxns.map((t) => <TxnRow key={t.id} t={t} />)}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** "Get coins" — displays the player's specific agent UPI and QR code details. */
 export function AddCash({ nav, defaultWithdraw }: { nav: Nav; defaultWithdraw?: boolean }) {
+  if (defaultWithdraw) return <WithdrawPage nav={nav} />;
+  return <AddCashInner nav={nav} />;
+}
+
+function AddCashInner({ nav }: { nav: Nav }) {
   const { player, refresh, total, showToast } = useStore();
   const [paymentInfo, setPaymentInfo] = useState<AgentPaymentInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -127,7 +449,7 @@ export function AddCash({ nav, defaultWithdraw }: { nav: Nav; defaultWithdraw?: 
   const [depositAmount, setDepositAmount] = useState("");
   const [utr, setUtr] = useState("");
   const [submittingUtr, setSubmittingUtr] = useState(false);
-  const [showWithdraw, setShowWithdraw] = useState(defaultWithdraw ?? false);
+  const [showWithdraw, setShowWithdraw] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [acNumber, setAcNumber] = useState("");
   const [ifsc, setIfsc] = useState("");
