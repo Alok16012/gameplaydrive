@@ -194,7 +194,7 @@ export default function AdminApp() {
           {sec === "dashboard" && <Dashboard {...ctx} go={setSec} />}
           {sec === "alerts" && <AlertsView me={me} />}
           {sec === "outcome" && <OutcomeControlView me={me} accounts={accounts} />}
-          {sec === "requests" && <PaymentRequestsView me={me} />}
+          {sec === "requests" && <PaymentRequestsView me={me} onReload={reload} />}
           {sec === "payment" && <AgentPaymentView me={me} />}
           {sec === "admins" && <AccountsView key="admin" role="admin" {...ctx} />}
           {sec === "agents" && <AccountsView key="agent" role="agent" {...ctx} />}

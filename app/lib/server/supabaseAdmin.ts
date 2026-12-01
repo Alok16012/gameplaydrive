@@ -104,6 +104,13 @@ export const updateAuthUser = (id: string, patch: { email?: string; password?: s
 export const patchRow = (table: string, query: string, body: Record<string, unknown>) =>
   call<unknown>(`/rest/v1/${table}?${query}`, { method: "PATCH", headers: headers(), body: JSON.stringify(body) });
 
+export const patchReturning = <T>(table: string, query: string, body: Record<string, unknown>) =>
+  call<T[]>(`/rest/v1/${table}?${query}`, {
+    method: "PATCH",
+    headers: { ...headers(), Prefer: "return=representation" },
+    body: JSON.stringify(body),
+  });
+
 export const rpc = <T>(fn: string, args: Record<string, unknown>) =>
   call<T>(`/rest/v1/rpc/${fn}`, { method: "POST", headers: headers(), body: JSON.stringify(args) });
 

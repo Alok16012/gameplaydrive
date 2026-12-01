@@ -407,7 +407,10 @@ function WithdrawPage({ nav }: { nav: Nav }) {
               {history.map((r) => (
                 <div key={r.id} className="py-3 flex items-start justify-between gap-3 text-xs">
                   <div className="min-w-0">
-                    <div className="font-semibold text-white">🪙 {(r.amount ?? 0).toLocaleString("en-IN")}</div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-white">🪙 {(r.amount ?? 0).toLocaleString("en-IN")}</span>
+                      <span className="font-mono text-[10px] text-white/40">#{r.id.slice(0, 8).toUpperCase()}</span>
+                    </div>
                     <div className="text-white/50 truncate mt-0.5">{(r.bank_details ?? "").replace(/\n/g, " • ")}</div>
                     <div className="text-[10px] text-white/40 mt-0.5">{new Date(r.created_at).toLocaleString()}</div>
                   </div>

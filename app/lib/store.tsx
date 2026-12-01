@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Txn, TxnType } from "./data";
 import { errText, supabase } from "./supabase";
 
@@ -124,6 +124,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setPlayer(p);
     await refresh();
   }, [refresh]);
+
+  // Keep wallet balance & ledger synced in real time (e.g. when an admin approves a withdrawal or deposit).
+  useEffect(() => {
+    const uid = player?.id;
+    if (!uid) return;
+    const sb = supabase();
+    const ch = sb
+      .channel(`wallet-sync-${uid}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "wallets", filter: `user_id=eq.${uid}` }, () => {
+        refresh();
+      })
+      .subscribe();
+    const onFocus = () => { if (!document.hidden) refresh(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      sb.removeChannel(ch);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [player?.id, refresh]);
 
   const signOut = useCallback(async () => {
     await supabase().auth.signOut();
