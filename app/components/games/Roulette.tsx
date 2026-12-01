@@ -281,7 +281,7 @@ export function Roulette({ nav }: { nav: Nav }) {
   const NUM = "font-serif text-[19px] leading-none";
 
   return (
-    <LandscapeStage className="roulette-room">
+    <LandscapeStage className="roulette-room" fit>
       <div className="absolute inset-0 flex flex-col select-none overflow-hidden">
         {/* Top: back, last numbers, balance */}
         <div className="h-[13%] min-h-[44px] flex items-center gap-2 px-3 relative z-30">

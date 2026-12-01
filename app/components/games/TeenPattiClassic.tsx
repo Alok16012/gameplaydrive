@@ -202,15 +202,6 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
     nav.push({ name: "cardtable", game: "teen-patti", table: `S-${Date.now() % 1000000}`, buyIn, ...(old ? { avoid: old } : {}) });
   };
 
-  if (err && !resp) {
-    return (
-      <div className="min-h-dvh flex flex-col items-center justify-center gap-4 px-6 text-center fadein">
-        <div className="text-sm text-white/80">{err}</div>
-        {/coins|limit/i.test(err) && <button onClick={() => nav.push({ name: "addcash" })} className="btn-green pill px-6 py-2.5 text-sm">Get Coins</button>}
-        <button onClick={nav.back} className="btn-ghost pill px-6 py-2.5 text-sm">Back to lobby</button>
-      </div>
-    );
-  }
 
   const me = v?.me ?? null;
   const myId = me?.playerId;
@@ -322,8 +313,19 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
     }
   }, [v?.events, v?.handId, v?.me?.playerId, spawnFlyingCoins]);
 
+  // Every hook above runs first; only then may the screen bail out to the error view.
+  if (err && !resp) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-4 px-6 text-center fadein">
+        <div className="text-sm text-white/80">{err}</div>
+        {/coins|limit/i.test(err) && <button onClick={() => nav.push({ name: "addcash" })} className="btn-green pill px-6 py-2.5 text-sm">Get Coins</button>}
+        <button onClick={nav.back} className="btn-ghost pill px-6 py-2.5 text-sm">Back to lobby</button>
+      </div>
+    );
+  }
+
   return (
-    <LandscapeStage>
+    <LandscapeStage fit>
       <div className="relative w-full h-full flex flex-col select-none">
         {/* Top bar */}
         <div className="h-11 shrink-0 flex items-center gap-2 px-3 bg-black/30">

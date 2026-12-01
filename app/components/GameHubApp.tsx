@@ -12,10 +12,14 @@ import { fmtPhone, loadMe, type Account } from "../lib/hierarchy";
 import { refreshBotConfig } from "../lib/botpool";
 import { supabase } from "../lib/supabase";
 import { sfx, unlockAudio } from "../lib/sound";
-import { BottomNav, GoHomeContext, ScreenBoundary, SideNav, Toast, type Tab } from "./ui";
+import { BottomNav, GoHomeContext, Money, ScreenBoundary, SideNav, Toast, type Tab } from "./ui";
+import { ArrowDownLeft, Plus } from "lucide-react";
 import type { Nav, Route } from "./nav";
 import { Login, Splash } from "./screens/Auth";
-import { Games, Home, Lobby, Notifications } from "./screens/Main";
+import { Games, Home, Lobby, Notifications, openGame } from "./screens/Main";
+import { GameTile } from "./GameArt";
+import { LOBBY_GAMES } from "../lib/data";
+import { useVisibleGames } from "../lib/gameConfig";
 import { AddCash, Transactions, WalletScreen } from "./screens/WalletScreens";
 import { GameHistory, Help, More, ResponsibleGaming, Settings } from "./screens/Account";
 import { Casino } from "./games/Casino";
@@ -203,9 +207,57 @@ function Shell() {
             <div className={`mx-auto ${FULL_WIDTH.has(route.name) ? "md:px-4 lg:px-8 lg:max-w-[1280px]" : "md:max-w-[760px]"}`}>{body}</div>
           </main>
         </div>
-      ) : body}
+      ) : (
+        // Game screens are built for a phone column. On desktop that column stays in the middle of the window
+        // (so the games' own centred bars and sheets line up) with navigation + wallet on the left and other
+        // games on the right, instead of empty space.
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_430px_minmax(0,1fr)] lg:min-h-dvh">
+          <div className="hidden lg:flex min-w-0">
+            <SideNav tab={tab} onTab={(t) => nav.reset({ name: t })} onNotifications={() => nav.push({ name: "notifications" })} />
+            <div className="hidden min-[1440px]:block flex-1 min-w-0 px-6 py-6">
+              <WalletCard nav={nav} />
+            </div>
+          </div>
+          <div className="game-col min-w-0 relative">{body}</div>
+          <MoreGames nav={nav} />
+        </div>
+      )}
       {tab && <BottomNav tab={tab} onTab={(t) => nav.reset({ name: t })} />}
     </AppFrame>
+  );
+}
+
+/** Desktop only: balance and coin buttons beside a game screen. */
+function WalletCard({ nav }: { nav: Nav }) {
+  const { total } = useStore();
+  return (
+    <div className="sticky top-6 ml-auto max-w-[280px] rounded-[20px] p-4 border border-white/10" style={{ background: "radial-gradient(120% 100% at 100% 0%, rgba(74,222,128,.14), transparent 50%), linear-gradient(135deg,#18225a,#101743)" }}>
+      <div className="text-sm text-white/75">Coin Balance</div>
+      <Money n={total} className="block text-2xl font-semibold mt-0.5 truncate" />
+      <div className="text-[11px] text-white/50 mt-1">Virtual coins • no cash value</div>
+      <div className="grid gap-2 mt-4">
+        <button onClick={() => nav.push({ name: "addcash" })} className="btn-green pill py-2 text-sm flex items-center justify-center gap-1.5"><Plus size={15} strokeWidth={3} /> Get Coins</button>
+        <button onClick={() => nav.push({ name: "addcash", withdraw: true })} className="pill py-2 text-sm font-semibold flex items-center justify-center gap-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40"><ArrowDownLeft size={15} strokeWidth={2.5} /> Withdraw Coins</button>
+      </div>
+    </div>
+  );
+}
+
+/** Desktop only: the other games beside a game screen, one click to switch. */
+function MoreGames({ nav }: { nav: Nav }) {
+  const { showToast } = useStore();
+  const visible = useVisibleGames(LOBBY_GAMES);
+  // Switching leaves this game the same way Home does: back to Home, then into the new game.
+  const go: Nav = { ...nav, push: (r) => { nav.reset({ name: "home" }); nav.push(r); } };
+  return (
+    <aside className="hidden lg:block min-w-0">
+      <div className="sticky top-0 h-dvh overflow-y-auto no-scrollbar px-5 xl:px-8 py-6">
+        <div className="font-semibold mb-3">More games</div>
+        <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 max-w-[460px]">
+          {(visible ?? []).map((g) => <GameTile key={g.id} game={g} onClick={() => openGame(go, g, showToast)} />)}
+        </div>
+      </div>
+    </aside>
   );
 }
 
@@ -214,7 +266,7 @@ function AppFrame({ wide = false, hero = false, children }: { wide?: boolean; he
   return (
     <>
       {hero && <DesktopHero />}
-      <div className={`app${wide ? " app-wide" : ""}${hero ? " app-auth" : ""}`}>
+      <div className={`app${wide ? " app-wide" : hero ? " app-auth" : " app-game"}`}>
         {children}
         <Toast />
       </div>

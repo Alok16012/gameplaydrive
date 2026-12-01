@@ -70,10 +70,26 @@ body {
 @media (min-width: 768px) {
   .app.app-wide {
     max-width: none;
+    overflow-x: clip; /* not hidden: that would stop the sticky sidebar/header from sticking */
     box-shadow: none;
     background:
       radial-gradient(70% 45% at 50% -10%, #1a2366 0%, transparent 60%),
       linear-gradient(180deg, #0c1234 0%, #080c26 100%);
+  }
+}
+/* Desktop game screens: the phone column sits in the middle, nav on the left, more games on the right. */
+@media (min-width: 1024px) {
+  .app.app-game {
+    max-width: none;
+    overflow-x: clip;
+    box-shadow: none;
+    background: transparent;
+  }
+  .app.app-game .game-col {
+    background:
+      radial-gradient(120% 60% at 50% -10%, #1a2366 0%, transparent 60%),
+      linear-gradient(180deg, #0c1234 0%, #080c26 100%);
+    box-shadow: 0 0 80px rgba(0, 0, 0, 0.6);
   }
 }
 /* Desktop sign-in: the phone-width form sits beside the welcome panel as a framed card. */
