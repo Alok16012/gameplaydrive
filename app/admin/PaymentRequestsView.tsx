@@ -83,7 +83,86 @@ export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () =
         </div>
       )}
 
-      <div className="card overflow-x-auto">
+      {/* Mobile card list (fits cleanly within mobile screen width) */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="card p-6 text-center text-white/50 text-sm animate-pulse">Loading...</div>
+        ) : requests.length === 0 ? (
+          <div className="card p-6 text-center text-white/50 text-sm">No requests found.</div>
+        ) : (
+          requests.map((r) => (
+            <div key={r.id} className="card p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono text-xs text-white/60">#{String(r.id).slice(0, 8).toUpperCase()}</span>
+                  <span className="font-mono text-xs font-semibold text-gold-300 truncate">{r.profiles?.code || "Unknown"}</span>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
+                    r.status === "pending"
+                      ? "bg-amber-500/10 text-amber-400"
+                      : r.status === "approved"
+                      ? "bg-emerald-500/10 text-emerald-400"
+                      : "bg-rose-500/10 text-rose-400"
+                  }`}
+                >
+                  {r.status.toUpperCase()}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                {r.type === "withdraw" ? (
+                  <span className="inline-flex items-center gap-1 text-rose-400 text-xs font-semibold bg-rose-500/10 px-2 py-0.5 rounded">
+                    <ArrowDownLeft size={13} /> Withdraw
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-neon-400 text-xs font-semibold bg-neon-500/10 px-2 py-0.5 rounded">
+                    <Plus size={13} /> Deposit
+                  </span>
+                )}
+                <div className="text-sm font-bold text-white">
+                  {r.type === "withdraw" ? (
+                    `🪙 ${Number(r.amount ?? 0).toLocaleString("en-IN")}`
+                  ) : (
+                    <span>{r.amount ? `🪙 ${Number(r.amount).toLocaleString("en-IN")} • ` : ""}UTR: {r.utr}</span>
+                  )}
+                </div>
+              </div>
+
+              {r.bank_details && (
+                <div className="text-xs text-white/75 bg-white/[0.03] border border-white/5 rounded-lg px-2.5 py-2 whitespace-pre-line break-words">
+                  {r.bank_details}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/5">
+                <span className="text-[11px] text-white/45">{new Date(r.created_at).toLocaleString()}</span>
+                {r.status === "pending" && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => updateStatus(r.id, "approved")}
+                      disabled={busyId === r.id}
+                      className="px-2.5 py-1.5 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/35 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition disabled:opacity-40"
+                    >
+                      <Check size={14} /> Approve
+                    </button>
+                    <button
+                      onClick={() => updateStatus(r.id, "rejected")}
+                      disabled={busyId === r.id}
+                      className="px-2.5 py-1.5 bg-rose-500/20 text-rose-300 hover:bg-rose-500/35 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition disabled:opacity-40"
+                    >
+                      <X size={14} /> Reject
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Desktop table with isolated horizontal scroll */}
+      <div className="hidden md:block card overflow-x-auto">
         <table className="w-full text-left text-sm whitespace-nowrap">
           <thead>
             <tr className="border-b border-white/10 text-white/50 text-xs uppercase">

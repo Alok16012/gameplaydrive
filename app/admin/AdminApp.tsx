@@ -81,7 +81,7 @@ export default function AdminApp() {
   const ctx: Ctx = { me, accounts, reload };
 
   return (
-    <div className="min-h-dvh bg-[#070b22] text-white flex">
+    <div className="min-h-dvh bg-[#070b22] text-white flex overflow-x-hidden">
       <aside className="hidden lg:flex w-64 shrink-0 flex-col border-r border-white/5 bg-[#0a0f2c] p-4 sticky top-0 h-dvh overflow-y-auto">
         <Brand role={me.role} />
 
