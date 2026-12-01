@@ -17,7 +17,7 @@ import { JiliAdmin } from "./JiliAdmin";
 import { staffEmail } from "../lib/loginEmail";
 import { apiFetch, errText, supabase } from "../lib/supabase";
 import { AgentPaymentView } from "./AgentPaymentView";
-import { PaymentRequestsView } from "./PaymentRequestsView";
+import { PaymentRequestsBadge, PaymentRequestsView } from "./PaymentRequestsView";
 import { OutcomeControlView } from "./OutcomeControlView";
 import { UserDetailsModal } from "./UserDetailsModal";
 import { ReportsView, type ReportSubTab, REPORT_TABS_LIST } from "./ReportsView";
@@ -146,7 +146,7 @@ export default function AdminApp() {
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm ${sec === n.id ? "bg-neon-400/15 text-neon-400 font-medium" : "text-white/70 hover:bg-white/5"
                   }`}
               >
-                {n.icon}{n.label}{n.id === "alerts" && <AlertsBadge me={me} />}
+                {n.icon}{n.label}{n.id === "alerts" && <AlertsBadge me={me} />}{n.id === "requests" && <PaymentRequestsBadge />}
               </button>
             );
           })}
@@ -186,7 +186,7 @@ export default function AdminApp() {
           </div>
           <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 py-3">
             {nav.map((n) => (
-              <button key={n.id} onClick={() => setSec(n.id)} className={`pill px-3 py-1.5 text-xs whitespace-nowrap flex items-center gap-1.5 ${sec === n.id ? "btn-green" : "bg-white/5"}`}>{n.label}{n.id === "alerts" && <AlertsBadge me={me} />}</button>
+              <button key={n.id} onClick={() => setSec(n.id)} className={`pill px-3 py-1.5 text-xs whitespace-nowrap flex items-center gap-1.5 ${sec === n.id ? "btn-green" : "bg-white/5"}`}>{n.label}{n.id === "alerts" && <AlertsBadge me={me} />}{n.id === "requests" && <PaymentRequestsBadge />}</button>
             ))}
           </div>
         </div>

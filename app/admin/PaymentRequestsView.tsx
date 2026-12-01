@@ -1,17 +1,73 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch, supabase } from "../lib/supabase";
 import { Check, X, ArrowDownLeft, Plus } from "lucide-react";
+
+const PR_CHANGED_EVENT = "khelobaazi:payment-requests-changed";
+
+/** Live red badge on the Payment Requests tab showing pending Deposit & Withdrawal counts. */
+export function PaymentRequestsBadge() {
+  const [counts, setCounts] = useState<{ deposit: number; withdraw: number }>({ deposit: 0, withdraw: 0 });
+
+  const loadCounts = useCallback(async () => {
+    const { data, error } = await supabase()
+      .from("payment_requests")
+      .select("type")
+      .eq("status", "pending");
+    if (error || !data) return;
+    let deposit = 0;
+    let withdraw = 0;
+    for (const row of data as { type: string }[]) {
+      if (row.type === "deposit") deposit++;
+      else if (row.type === "withdraw") withdraw++;
+    }
+    setCounts({ deposit, withdraw });
+  }, []);
+
+  useEffect(() => {
+    loadCounts();
+    const sb = supabase();
+    const ch = sb
+      .channel("admin-payment-requests-badge")
+      .on("postgres_changes", { event: "*", schema: "public", table: "payment_requests" }, () => {
+        loadCounts();
+      })
+      .subscribe();
+    const onChanged = () => loadCounts();
+    const onFocus = () => { if (!document.hidden) loadCounts(); };
+    window.addEventListener(PR_CHANGED_EVENT, onChanged);
+    window.addEventListener("focus", onFocus);
+    const t = setInterval(loadCounts, 15000);
+    return () => {
+      sb.removeChannel(ch);
+      window.removeEventListener(PR_CHANGED_EVENT, onChanged);
+      window.removeEventListener("focus", onFocus);
+      clearInterval(t);
+    };
+  }, [loadCounts]);
+
+  const total = counts.deposit + counts.withdraw;
+  if (total <= 0) return null;
+
+  return (
+    <span
+      title={`${counts.deposit} pending deposit(s), ${counts.withdraw} pending withdrawal(s)`}
+      className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none shadow-[0_0_8px_rgba(244,63,94,0.6)]"
+    >
+      {total > 99 ? "99+" : total}
+    </span>
+  );
+}
 
 export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () => void }) {
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "deposit" | "withdraw">("all");
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const loadRequests = async () => {
-    setLoading(true);
+  const loadRequests = useCallback(async () => {
     const { data, error } = await supabase()
       .from("payment_requests")
       .select(`
@@ -28,11 +84,25 @@ export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () =
       setRequests(data);
     }
     setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
     loadRequests();
-  }, [me]);
+    const sb = supabase();
+    const ch = sb
+      .channel("admin-payment-requests-list")
+      .on("postgres_changes", { event: "*", schema: "public", table: "payment_requests" }, () => {
+        loadRequests();
+      })
+      .subscribe();
+    return () => {
+      sb.removeChannel(ch);
+    };
+  }, [me, loadRequests]);
+
+  const pendingDeposit = requests.filter((r) => r.status === "pending" && r.type === "deposit").length;
+  const pendingWithdraw = requests.filter((r) => r.status === "pending" && r.type === "withdraw").length;
+  const shown = filter === "all" ? requests : requests.filter((r) => r.type === filter);
 
   const updateStatus = async (id: string, status: "approved" | "rejected") => {
     if (busyId) return;
@@ -56,6 +126,7 @@ export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () =
               : `Rejected #${id.slice(0, 8).toUpperCase()}`,
         });
         await loadRequests();
+        window.dispatchEvent(new Event(PR_CHANGED_EVENT));
         onReload?.();
       }
     } catch {
@@ -65,10 +136,47 @@ export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () =
   };
 
   return (
-    <div className="fadein space-y-6">
+    <div className="fadein space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-white tracking-tight">Payment Requests</h1>
         <p className="text-white/50 text-sm mt-1">Manage player deposit and withdrawal requests</p>
+      </div>
+
+      {/* Filter tabs with live red pending badges for Deposit & Withdrawal */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => setFilter("all")}
+          className={`pill px-3.5 py-1.5 text-xs font-semibold flex items-center gap-2 transition ${filter === "all" ? "btn-green" : "bg-white/5 text-white/75 hover:bg-white/10"}`}
+        >
+          <span>All</span>
+          {pendingDeposit + pendingWithdraw > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none">
+              {pendingDeposit + pendingWithdraw}
+            </span>
+          )}
+        </button>
+        <button
+          onClick={() => setFilter("deposit")}
+          className={`pill px-3.5 py-1.5 text-xs font-semibold flex items-center gap-2 transition ${filter === "deposit" ? "btn-green" : "bg-white/5 text-white/75 hover:bg-white/10"}`}
+        >
+          <span>Deposits</span>
+          {pendingDeposit > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none">
+              {pendingDeposit}
+            </span>
+          )}
+        </button>
+        <button
+          onClick={() => setFilter("withdraw")}
+          className={`pill px-3.5 py-1.5 text-xs font-semibold flex items-center gap-2 transition ${filter === "withdraw" ? "btn-green" : "bg-white/5 text-white/75 hover:bg-white/10"}`}
+        >
+          <span>Withdrawals</span>
+          {pendingWithdraw > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none">
+              {pendingWithdraw}
+            </span>
+          )}
+        </button>
       </div>
 
       {notice && (
@@ -87,10 +195,10 @@ export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () =
       <div className="md:hidden space-y-3">
         {loading ? (
           <div className="card p-6 text-center text-white/50 text-sm animate-pulse">Loading...</div>
-        ) : requests.length === 0 ? (
+        ) : shown.length === 0 ? (
           <div className="card p-6 text-center text-white/50 text-sm">No requests found.</div>
         ) : (
-          requests.map((r) => (
+          shown.map((r) => (
             <div key={r.id} className="card p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
@@ -179,10 +287,10 @@ export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () =
           <tbody>
             {loading ? (
               <tr><td colSpan={8} className="px-4 py-10 text-center text-white/50 animate-pulse">Loading...</td></tr>
-            ) : requests.length === 0 ? (
+            ) : shown.length === 0 ? (
               <tr><td colSpan={8} className="px-4 py-10 text-center text-white/50">No requests found.</td></tr>
             ) : (
-              requests.map((r) => (
+              shown.map((r) => (
                 <tr key={r.id} className="border-b border-white/5 last:border-0 hover:bg-white/[0.02]">
                   <td className="px-4 py-3 font-mono text-xs text-white/60">#{String(r.id).slice(0, 8).toUpperCase()}</td>
                   <td className="px-4 py-3 text-white/70">{new Date(r.created_at).toLocaleString()}</td>
