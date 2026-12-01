@@ -12,7 +12,7 @@ import { fmtPhone, loadMe, type Account } from "../lib/hierarchy";
 import { refreshBotConfig } from "../lib/botpool";
 import { supabase } from "../lib/supabase";
 import { sfx, unlockAudio } from "../lib/sound";
-import { BottomNav, GoHomeContext, ScreenBoundary, Toast, type Tab } from "./ui";
+import { BottomNav, GoHomeContext, ScreenBoundary, SideNav, Toast, type Tab } from "./ui";
 import type { Nav, Route } from "./nav";
 import { Login, Splash } from "./screens/Auth";
 import { Games, Home, Lobby, Notifications } from "./screens/Main";
@@ -39,6 +39,10 @@ import { ForceChangePasswordModal } from "./ChangePasswordModal";
 const GAME_ROUTES = new Set<Route["name"]>(["lobby", "casino", "cricket", "aviator", "roulette", "blackjack", "plinko", "stockmarket", "cardtable", "rummy", "board", "jili", "jiliplay", "nine"]);
 
 const TAB_OF: Partial<Record<Route["name"], Tab>> = { home: "home", games: "games", wallet: "wallet", more: "more" };
+// On tablet/desktop these screens spread across the window; every other menu screen sits in a readable column.
+// Game screens (GAME_ROUTES except the lobby) keep the phone column they were designed for.
+const FULL_WIDTH = new Set<Route["name"]>(["home", "games"]);
+const isWide = (name: Route["name"]) => !GAME_ROUTES.has(name) || name === "lobby";
 
 function Shell() {
   const [auth, setAuth] = useState<"splash" | "login" | "in">("splash");
@@ -141,8 +145,8 @@ function Shell() {
   useEffect(() => (auth === "in" ? keepOnline() : undefined), [auth]);
   useSingleSession("player", auth === "in", () => { showToast("Signed out — this account was opened on another device"); nav.logout(); });
 
-  if (auth === "splash") return <Splash onDone={splashDone} />;
-  if (auth === "login") return <Login onDone={async (p) => { await claimSession("player"); await enter(p); }} />;
+  if (auth === "splash") return <AppFrame hero><Splash onDone={splashDone} /></AppFrame>;
+  if (auth === "login") return <AppFrame hero><Login onDone={async (p) => { await claimSession("player"); await enter(p); }} /></AppFrame>;
 
   const tab = TAB_OF[route.name];
   const goHome = () => nav.reset({ name: "home" });
@@ -183,14 +187,54 @@ function Shell() {
     case "notifications": screen = <Notifications nav={nav} />; break;
   }
 
+  const wide = isWide(route.name);
+  const body = (
+    <GoHomeContext.Provider value={GAME_ROUTES.has(route.name) ? goHome : null}>
+      <ScreenBoundary key={stack.length + route.name}><div>{screen}</div></ScreenBoundary>
+    </GoHomeContext.Provider>
+  );
+  return (
+    <AppFrame wide={wide}>
+      {forceChangePw && <ForceChangePasswordModal onDone={() => setForceChangePw(false)} />}
+      {wide ? (
+        <div className="lg:flex">
+          <SideNav tab={tab} onTab={(t) => nav.reset({ name: t })} onNotifications={() => nav.push({ name: "notifications" })} />
+          <main className="flex-1 min-w-0">
+            <div className={`mx-auto ${FULL_WIDTH.has(route.name) ? "md:px-4 lg:px-8 lg:max-w-[1280px]" : "md:max-w-[760px]"}`}>{body}</div>
+          </main>
+        </div>
+      ) : body}
+      {tab && <BottomNav tab={tab} onTab={(t) => nav.reset({ name: t })} />}
+    </AppFrame>
+  );
+}
+
+/** The app column: phone-width everywhere, or the whole window on tablet/desktop when `wide`. */
+function AppFrame({ wide = false, hero = false, children }: { wide?: boolean; hero?: boolean; children: React.ReactNode }) {
   return (
     <>
-      {forceChangePw && <ForceChangePasswordModal onDone={() => setForceChangePw(false)} />}
-      <GoHomeContext.Provider value={GAME_ROUTES.has(route.name) ? goHome : null}>
-        <ScreenBoundary key={stack.length + route.name}><div>{screen}</div></ScreenBoundary>
-      </GoHomeContext.Provider>
-      {tab && <BottomNav tab={tab} onTab={(t) => nav.reset({ name: t })} />}
+      {hero && <DesktopHero />}
+      <div className={`app${wide ? " app-wide" : ""}${hero ? " app-auth" : ""}`}>
+        {children}
+        <Toast />
+      </div>
     </>
+  );
+}
+
+/** Desktop only: a welcome panel beside the sign-in column so the window isn't mostly empty. */
+function DesktopHero() {
+  const games = ["Cricket Exchange", "Rummy", "Teen Patti", "Poker", "Ludo", "Aviator", "Roulette", "Andar Bahar", "Dragon Tiger", "Blackjack"];
+  return (
+    <section className="hidden lg:flex flex-1 max-w-[640px] flex-col justify-center px-14 py-12">
+      <div className="font-bold text-4xl tracking-tight"><span className="text-amber-400 mr-2">♠</span><span className="text-white">Khelo</span><span className="gold-text">baazi</span></div>
+      <div className="mt-3 text-white/60 tracking-[.3em] text-sm uppercase">Play • Win • Together</div>
+      <h1 className="mt-10 text-[44px] leading-[1.1] font-semibold">All your favourite games.<br /><span className="text-neon-400">One account. One wallet.</span></h1>
+      <p className="mt-5 text-white/60 max-w-[480px]">Cricket, card tables, casino and board games with real players — sign in to jump straight into a table.</p>
+      <div className="mt-8 flex flex-wrap gap-2 max-w-[520px]">
+        {games.map((g) => <span key={g} className="pill px-3.5 py-1.5 text-sm bg-white/5 border border-white/10 text-white/80">{g}</span>)}
+      </div>
+    </section>
   );
 }
 
@@ -198,10 +242,7 @@ export default function GameHubApp() {
   return (
     <StoreProvider>
       <div className="stage">
-        <div className="app">
-          <Shell />
-          <Toast />
-        </div>
+        <Shell />
       </div>
     </StoreProvider>
   );

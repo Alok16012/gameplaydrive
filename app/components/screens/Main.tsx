@@ -103,7 +103,7 @@ export function Home({ nav }: { nav: Nav }) {
   const unread = NOTIFICATIONS.filter((n) => n.unread).length;
   const active = useActiveGame();
   return (
-    <div className="px-4 pt-6 pb-28 fadein">
+    <div className="px-4 pt-6 pb-28 lg:pt-8 lg:pb-12 fadein">
       {active && (
         <button
           onClick={() => nav.push(active.route)}
@@ -138,11 +138,11 @@ export function Home({ nav }: { nav: Nav }) {
       <div className="mt-5"><BalanceSummary onAdd={() => nav.push({ name: "addcash" })} onWithdraw={() => nav.push({ name: "addcash", withdraw: true })} /></div>
 
       {visible === null ? (
-        <div className="grid grid-cols-3 gap-2.5 mt-4">{[0, 1, 2].map((i) => <div key={i} className="aspect-square rounded-2xl bg-white/5 animate-pulse" />)}</div>
+        <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 lg:gap-4 mt-4">{[0, 1, 2].map((i) => <div key={i} className="aspect-square rounded-2xl bg-white/5 animate-pulse" />)}</div>
       ) : visible.length === 0 ? (
         <div className="card p-6 mt-4 text-center text-sm text-white/60">No games are open for your account right now — please contact your agent.</div>
       ) : (
-        <div className="grid grid-cols-3 gap-2.5 mt-4">
+        <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 lg:gap-4 mt-4 lg:mt-6">
           {visible.map((g) => <GameTile key={g.id} game={g} onClick={() => openGame(nav, g, showToast)} />)}
         </div>
       )}
@@ -162,12 +162,12 @@ export function Home({ nav }: { nav: Nav }) {
         <div className="font-semibold">Live multiplayer</div>
         <button onClick={() => nav.reset({ name: "games" })} className="text-xs text-neon-400">See all</button>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-3">
+      <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-3 lg:gap-4">
         {SERVER_GAMES.filter((id) => visible?.some((g) => g.id === id)).map((id) => gameById(id)).map((g) => {
           const liveCount = (live[g.id] && live[g.id] > 0) ? live[g.id] : (32 + ((g.id.charCodeAt(0) % 7) + 2));
           return (
             <button key={g.id} onClick={() => openGame(nav, g, showToast)} className="card p-2.5 text-left">
-              <GameThumb game={g} className="h-20" />
+              <GameThumb game={g} className="h-20 lg:h-28" />
               <div className="mt-2 text-sm font-medium">{g.name}</div>
               <div className="text-[11px] text-neon-400 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-neon-400" />
@@ -213,7 +213,7 @@ export function Games({ nav, initial = "sports" }: { nav: Nav; initial?: "sports
             ))}
           </div>
         )}
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-3 md:space-y-0 md:grid md:grid-cols-2 xl:grid-cols-3 md:gap-3 lg:gap-4">
           {list.map((g) => (
             <div key={g.id} onClick={() => openGame(nav, g, showToast)} className="card p-2.5 flex items-center gap-3.5 cursor-pointer active:scale-[.99] transition-transform">
               <GameThumb game={g} className="w-28 h-[84px] shrink-0" />
@@ -445,7 +445,7 @@ export function Lobby({ nav, gameId }: { nav: Nav; gameId: GameId }) {
           {online ? "Real players at the same stake sit together. Cards are dealt by the server." : null}
         </div>
       </div>
-      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] p-4 bg-gradient-to-t from-[#080c26] via-[#080c26] to-transparent">
+      <div className="fixed bottom-0 left-1/2 lg:left-[calc(50%+120px)] -translate-x-1/2 w-full max-w-[430px] md:max-w-[760px] p-4 bg-gradient-to-t from-[#080c26] via-[#080c26] to-transparent">
         <button onClick={() => setPriv(true)} className="btn-green w-full py-3.5 rounded-2xl flex items-center justify-center gap-2"><Users size={18} /> Private Table</button>
       </div>
       <Sheet open={priv} onClose={() => setPriv(false)} title="Private Table">

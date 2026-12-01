@@ -3,7 +3,7 @@
 import { sfx } from "../lib/sound";
 import { Component, createContext, useContext } from "react";
 
-import { ChevronLeft, Gamepad2, Home, Menu, Wallet as WalletIcon } from "lucide-react";
+import { Bell, ChevronLeft, Gamepad2, Home, Menu, Wallet as WalletIcon } from "lucide-react";
 import type { Card } from "../lib/data";
 import { useStore } from "../lib/store";
 
@@ -136,7 +136,7 @@ export function BottomNav({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void })
     { id: "more", label: "More", Icon: Menu },
   ];
   return (
-    <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-[#0a0f2c]/95 backdrop-blur-md border-t border-white/5 pb-[env(safe-area-inset-bottom)]">
+    <nav className="lg:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] md:max-w-none z-30 bg-[#0a0f2c]/95 backdrop-blur-md border-t border-white/5 pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-4">
         {items.map(({ id, label, Icon }) => {
           const on = tab === id;
@@ -152,14 +152,52 @@ export function BottomNav({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void })
   );
 }
 
+const NAV_ITEMS: { id: Tab; label: string; Icon: typeof Home }[] = [
+  { id: "home", label: "Home", Icon: Home },
+  { id: "games", label: "Games", Icon: Gamepad2 },
+  { id: "wallet", label: "Wallet", Icon: WalletIcon },
+  { id: "more", label: "More", Icon: Menu },
+];
+
+/** Desktop (≥ 1024px) left-hand navigation; replaces the bottom tab bar there. */
+export function SideNav({ tab, onTab, onNotifications }: { tab?: Tab; onTab: (t: Tab) => void; onNotifications: () => void }) {
+  const { player, total } = useStore();
+  return (
+    <aside className="hidden lg:flex sticky top-0 h-dvh w-60 shrink-0 flex-col border-r border-white/5 bg-[#0a0f2c]/80 backdrop-blur-md px-4 py-6">
+      <button onClick={() => onTab("home")} className="text-left font-bold text-xl tracking-tight px-2">
+        <span className="text-amber-400 mr-1">♠</span><span className="text-white">Khelo</span><span className="gold-text">baazi</span>
+      </button>
+      <div className="mt-6 rounded-2xl border border-white/10 bg-white/[.04] px-3 py-3">
+        <div className="text-[11px] text-white/50">Coin Balance</div>
+        <Money n={total} className="block text-lg font-semibold mt-0.5 truncate" />
+      </div>
+      <nav className="mt-6 flex flex-col gap-1">
+        {NAV_ITEMS.map(({ id, label, Icon }) => {
+          const on = tab === id;
+          return (
+            <button key={id} onClick={() => onTab(id)} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${on ? "bg-neon-400/10 text-neon-400 font-semibold" : "text-[var(--ink-soft)] hover:bg-white/5 hover:text-white"}`}>
+              <Icon size={20} strokeWidth={on ? 2.4 : 1.8} />
+              {label}
+            </button>
+          );
+        })}
+        <button onClick={onNotifications} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--ink-soft)] hover:bg-white/5 hover:text-white">
+          <Bell size={20} strokeWidth={1.8} /> Notifications
+        </button>
+      </nav>
+      {player && <div className="mt-auto px-2 text-xs text-white/40 truncate">Signed in as <span className="text-white/70">{player.name}</span></div>}
+    </aside>
+  );
+}
+
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title?: string; children: React.ReactNode }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex justify-center">
+    <div className="fixed inset-0 z-50 flex justify-center lg:items-center lg:p-6">
       <div className="absolute inset-0 bg-black/60 fadein" onClick={onClose} />
       {/* Height from the containing box (85%), not the screen: inside a turned table (Rummy, Teen Patti held
           upright) the box is only as tall as the phone is wide, so the sheet must fit that and scroll. */}
-      <div className="absolute bottom-0 w-full max-w-[430px] slideup rounded-t-3xl bg-[#111838] border-t border-white/10 p-5 pb-8 max-h-[88%] overflow-y-auto overscroll-contain">
+      <div className="absolute bottom-0 w-full max-w-[430px] md:max-w-[560px] lg:relative lg:bottom-auto lg:rounded-3xl lg:border lg:max-h-[85vh] slideup rounded-t-3xl bg-[#111838] border-t border-white/10 p-5 pb-8 max-h-[88%] overflow-y-auto overscroll-contain">
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
         {title && <div className="text-lg font-semibold mb-4">{title}</div>}
         {children}

@@ -871,8 +871,8 @@ function AddCashInner({ nav }: { nav: Nav }) {
       </div>
 
       {showWithdraw && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex flex-col justify-end fadein">
-          <div className="bg-[#12183a] rounded-t-3xl p-5 pb-10 border-t border-white/10 slide-up">
+        <div className="fixed inset-0 z-50 bg-black/80 flex flex-col justify-end md:items-center md:justify-center md:p-6 fadein">
+          <div className="bg-[#12183a] rounded-t-3xl md:rounded-3xl md:border md:w-full md:max-w-[520px] p-5 pb-10 border-t border-white/10 slide-up">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-bold">Withdraw Coins</h2>
               <button onClick={() => setShowWithdraw(false)} className="p-2 bg-white/5 rounded-full text-white/60 hover:text-white">
