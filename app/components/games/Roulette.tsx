@@ -44,13 +44,13 @@ function saveRoom(hist: number[], round: number) {
   try { localStorage.setItem(ROOM_KEY, JSON.stringify({ hist: hist.slice(0, 20), round, at: Date.now() })); } catch { /* private mode etc. */ }
 }
 const CHIPS: { v: number; c: string }[] = [
+  { v: 10, c: "#0284c7" },
   { v: 20, c: "#16a34a" },
   { v: 50, c: "#0d9488" },
   { v: 100, c: "#2563eb" },
   { v: 200, c: "#7c3aed" },
   { v: 500, c: "#db2777" },
   { v: 1000, c: "#ca8a04" },
-  { v: 2000, c: "#ea580c" },
   { v: 5000, c: "#dc2626" },
 ];
 const ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];

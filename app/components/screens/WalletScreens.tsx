@@ -895,7 +895,7 @@ function AddCashInner({ nav }: { nav: Nav }) {
                 </div>
                 <div className="text-[10px] text-white/40 mt-1 flex justify-between">
                   <span>Available Balance:</span>
-                  <span className="text-gold-300">{total.toLocaleString()} Coins</span>
+                  <span className="text-gold-300">{total.toLocaleString("en-IN")} Coins</span>
                 </div>
               </div>
 

@@ -15,7 +15,7 @@ import type { Nav } from "../nav";
 // against its own clock. This screen only animates m(t) = e^(0.1·t) from the server's take-off time.
 
 const GROWTH = 0.1;
-const QUICK = [50, 100, 500, 1000];
+const QUICK = [10, 50, 100, 500];
 const BET_WINDOW = 7; // seconds of betting before take-off (010_aviator.sql)
 const CROWD_AMOUNTS = [20, 50, 50, 100, 100, 100, 200, 200, 500, 500, 1000, 2000, 5000];
 const multAt = (secs: number) => Math.max(1, Math.floor(Math.exp(GROWTH * Math.max(0, secs)) * 100) / 100);

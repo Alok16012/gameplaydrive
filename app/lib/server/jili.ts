@@ -86,8 +86,8 @@ export async function jiliDemoUrl(uid: string): Promise<string> {
 
 // ---- Real-coin play (migration 112): play currency VND ----
 
-/** Players 100001.. were initially registered as INR on SoftAPI; an offset gives fresh VND IDs. */
-const MEMBER_OFFSET = 200000;
+/** Fresh INR member offset (400000+) so players previously registered under VND (200000+) launch cleanly in INR. */
+const MEMBER_OFFSET = 400000;
 
 const secret = (p: Provider = "jili") => {
   const s = (p === "matka" ? process.env.MATKA_SECRET : p === "9w" ? process.env.NINE_SECRET : process.env.JILI_SECRET) ?? "";
@@ -105,10 +105,9 @@ export function softDecrypt(b64: string, key = secret()) {
 }
 
 export const COIN_TO_VND = Number(process.env.JILI_COIN_TO_VND ?? 1);
-/** Play currency and coins-to-currency rate per provider: JILI plays in VND (JILI_COIN_TO_VND per coin); Bharat Matka
- *  takes INR only, 1 coin = ₹1. */
-const CURRENCY = (p: Provider) => (p === "jili" ? process.env.JILI_CURRENCY ?? "VND" : "INR");
-const RATE = (p: Provider) => (p === "jili" ? COIN_TO_VND : 1);
+/** Play currency and coins-to-currency rate per provider: all providers play in INR (1 coin = ₹1) by default. */
+const CURRENCY = (p: Provider) => (p === "jili" ? process.env.JILI_CURRENCY ?? "INR" : "INR");
+const RATE = (p: Provider) => (p === "jili" && CURRENCY("jili") === "VND" ? COIN_TO_VND : 1);
 
 /** Is real-coin JILI configured on this server? */
 export const jiliRealReady = (p: Provider = "jili") =>
@@ -130,7 +129,8 @@ async function fetchLaunchCap(p: Provider): Promise<number> {
   const r = await fetch(`${BASE()}/ggr-balance?token=${encodeURIComponent(TOKEN(p))}`, { cache: "no-store" });
   const j = (await r.json().catch(() => null)) as { code?: number; data?: { wallet?: number } } | null;
   const usdt = Number(j?.data?.wallet ?? 0);
-  const perUsdt = p === "jili" ? Number(process.env.SOFTAPI_VND_RATE ?? 25000) : Number(process.env.SOFTAPI_INR_RATE ?? 90);
+  const isVnd = CURRENCY(p) === "VND";
+  const perUsdt = isVnd ? Number(process.env.SOFTAPI_VND_RATE ?? 25000) : Number(process.env.SOFTAPI_INR_RATE ?? 90);
   const ggrMargin = p === "matka" ? 0.01 : 0.05;
   return Math.floor((usdt / ggrMargin) * perUsdt * 0.95); // 5% buffer below SoftAPI rejection threshold
 }
@@ -194,7 +194,7 @@ export async function jiliCallback(body: Record<string, unknown>, p: Provider = 
   // coins move at launch and cash out (nineLaunch / nineCashout).
   if (p === "9w") { console.log("9w event:", n.event, n.session_id, n.action, n.after_amount); return { ok: true }; }
   const raw = Number(n.member_account);
-  const member = raw >= MEMBER_OFFSET ? raw - MEMBER_OFFSET : raw;
+  const member = raw >= 400000 ? raw - 400000 : raw >= 200000 ? raw - 200000 : raw;
   const rawBet = Number(n.bet_amount ?? 0);
   const rawWin = Number(n.win_amount ?? 0);
   const rawCredit = n.credit_amount != null ? Number(n.credit_amount) : null;
