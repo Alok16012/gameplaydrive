@@ -12,6 +12,7 @@ export async function GET(req: Request) {
     if (q.get("check") === "1") return Response.json({ ready: jiliRealReady(p) });
     const uid = q.get("uid") ?? "";
     if (!/^\d{1,9}$/.test(uid)) throw new Error("Unknown game");
+    await me.allowed; // an active player account (a frozen player, or a staff account, can't open a game with coins)
     return Response.json(await jiliLaunch(me.playerId, uid, p));
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message.replace(/^.*?: /, "") : "Something went wrong" }, { status: 400 });

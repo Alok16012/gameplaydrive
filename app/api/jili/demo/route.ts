@@ -5,7 +5,7 @@ import { jiliDemoUrl } from "../../../lib/server/jili";
 // the server).
 export async function GET(req: Request) {
   try {
-    await callerFromRequest(req);
+    await (await callerFromRequest(req)).allowed; // an active player account
     const uid = new URL(req.url).searchParams.get("uid") ?? "";
     if (!/^\d{1,9}$/.test(uid)) throw new Error("Unknown game");
     return Response.json({ url: await jiliDemoUrl(uid) });

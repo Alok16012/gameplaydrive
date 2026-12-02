@@ -187,9 +187,24 @@ export async function jiliLaunch(userId: string, uid: string, p: Provider = "jil
   return { url: j.data.url, balance, coins, balanceVnd };
 }
 
-/** One settle notice from SoftAPI (plain or { payload } encrypted) into the ledger. */
-export async function jiliCallback(body: Record<string, unknown>, p: Provider = "jili") {
-  const n = (typeof body.payload === "string" ? softDecrypt(body.payload, secret(p)) : body) as Record<string, unknown>;
+/** A notice that must be refused outright (answered 403, not retried). */
+export class CallbackRefused extends Error {}
+
+/**
+ * One settle notice from SoftAPI into the ledger. A notice encrypted with the account's secret can only have come
+ * from SoftAPI; a plain one is vouched for by nothing but the key in the callback URL. Until we have seen that every
+ * real notice arrives encrypted (jili_tx.enc records it, with the sender's address), plain ones are still taken;
+ * set JILI_REQUIRE_ENCRYPTED=1 to refuse them.
+ */
+export async function jiliCallback(body: Record<string, unknown>, p: Provider = "jili", from: { ip?: string | null } = {}) {
+  const enc = typeof body.payload === "string";
+  if (!enc && process.env.JILI_REQUIRE_ENCRYPTED === "1") throw new CallbackRefused("plain notice refused");
+  let n: Record<string, unknown>;
+  try {
+    n = (enc ? softDecrypt(body.payload as string, secret(p)) : body) as Record<string, unknown>;
+  } catch {
+    throw new CallbackRefused("notice could not be decrypted");
+  }
   // 9Wickets sends session events (session_start / transfer / session_end), never bets: nothing to settle here —
   // coins move at launch and cash out (nineLaunch / nineCashout).
   if (p === "9w") { console.log("9w event:", n.event, n.session_id, n.action, n.after_amount); return { ok: true }; }
@@ -205,7 +220,7 @@ export async function jiliCallback(body: Record<string, unknown>, p: Provider = 
   const winCoins = rawWin / rate;
   const creditCoins = rawCredit != null ? rawCredit / rate : null;
 
-  return rpc<Record<string, unknown>>("jili_settle", {
+  const args = {
     p_serial: String(n.serial_number ?? ""),
     p_member: member,
     p_game_uid: n.game_uid != null ? String(n.game_uid) : n.game_id != null ? String(n.game_id) : null,
@@ -215,7 +230,14 @@ export async function jiliCallback(body: Record<string, unknown>, p: Provider = 
     p_win: winCoins,
     p_credit: creditCoins,
     p_label: p === "matka" ? "Matka" : "JILI", // the ledger note's game ("Matka • Bharat Matka • Round #…")
-  });
+  };
+  try {
+    return await rpc<Record<string, unknown>>("jili_settle", { ...args, p_enc: enc, p_ip: from.ip ?? null });
+  } catch (e) {
+    // A database from before migration 129 has no p_enc / p_ip: settle the old way rather than lose the round.
+    if (e instanceof Error && /Could not find the function/i.test(e.message)) return rpc<Record<string, unknown>>("jili_settle", args);
+    throw e;
+  }
 }
 
 // ------------------------------------------------------------------------------------------------- 9Wickets
