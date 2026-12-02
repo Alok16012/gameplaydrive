@@ -53,6 +53,35 @@ export async function POST(req: Request) {
   const status = body.status === "approved" || body.status === "rejected" ? body.status : null;
   if (!id || !status) return Response.json({ error: "Invalid request parameters" }, { status: 400 });
 
+  // One transaction in the database (migration 130): the check, the claim and both coin moves happen together or
+  // not at all. A database without it falls through to the step-by-step path below.
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    type Decided = { ok?: boolean; error?: string; status?: string; balance?: number | null; tx_ref?: string; request?: PaymentReqRow };
+    let d: Decided | null = null;
+    try {
+      d = await rpc<Decided>("payment_request_decide", { p_id: id, p_actor: actor.id, p_status: status });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      // Anything unexpected rolled the whole decision back: the request is still pending.
+      if (!/Could not find the function/i.test(msg)) return Response.json({ error: msg || "Failed to process payment request" }, { status: 500 });
+    }
+    if (d) {
+      if (d.ok) return Response.json({ ok: true, status: d.status, balance: d.balance ?? null, ...(d.status === "approved" ? { txRef: d.tx_ref } : {}), request: d.request });
+      const refusal: Record<string, [number, string]> = {
+        not_found: [404, "Payment request not found"],
+        already: [409, d.status ? `Request already ${d.status}` : "This request has already been processed"],
+        forbidden: [403, "Not authorized to manage this player's request"],
+        no_account: [404, "Player account not found"],
+        invalid_amount: [400, "Invalid withdrawal amount"],
+        insufficient: [400, "Insufficient coin balance in user's wallet"],
+        actor_insufficient: [400, "You do not have enough coins to approve this deposit"],
+        invalid: [400, "Invalid request parameters"],
+      };
+      const [code, text] = refusal[d.error ?? ""] ?? [500, "Failed to process payment request"];
+      return Response.json({ error: text }, { status: code });
+    }
+  }
+
   const existing = await selectOne<PaymentReqRow>("payment_requests", `select=*&id=eq.${encodeURIComponent(id)}`);
   if (!existing) return Response.json({ error: "Payment request not found" }, { status: 404 });
   if (existing.status !== "pending") {
