@@ -19,6 +19,10 @@ type Profile = { id: string; parent_id: string | null; role: string; code: strin
 const CASINO: Record<string, string> = { "dragon-tiger": "Dragon Tiger", "andar-bahar": "Andar Bahar", "lucky-7": "Lucky 7" };
 const GAMES = ["aviator", "stockmarket", "roulette", ...Object.keys(CASINO), "teen-patti", "poker", "rummy", "ludo"];
 const short = (id: string) => id.replace(/-/g, "").slice(0, 10).toUpperCase();
+// Aviator's crash point and the Stock Market path are drawn when a round is created, before betting closes. They
+// are only shown once the round is over (settled, or long past), so nobody can look up a live round and bet on it.
+const OVER_MS = 10 * 60 * 1000;
+const isOver = (r: { settled: boolean; starts_at: string }) => r.settled || Date.now() - new Date(r.starts_at).getTime() > OVER_MS;
 
 export interface RoundBet {
   user: { id: string; name: string; code: string } | null;
@@ -76,7 +80,7 @@ export async function GET(req: Request) {
         const bets = await selectAll<{ user_id: string; slot: number; amount: number; auto: number | null; cash_mult: number | null; payout: number; created_at: string }>(
           "av_bets", `select=user_id,slot,amount,auto,cash_mult,payout,created_at&round_id=eq.${round}&order=created_at`);
         results.push({
-          game: "Aviator", round, at: r.starts_at, info: { crash: Number(r.crash), settled: r.settled },
+          game: "Aviator", round, at: r.starts_at, info: { crash: isOver(r) ? Number(r.crash) : null, settled: r.settled },
           bets: bets.filter((b) => seen(b.user_id)).map((b) => ({
             user: who(b.user_id), stake: Number(b.amount), payout: Number(b.payout), at: b.created_at,
             detail: { slot: b.slot + 1, auto: b.auto === null ? null : Number(b.auto), cash: b.cash_mult === null ? null : Number(b.cash_mult) },
@@ -90,7 +94,7 @@ export async function GET(req: Request) {
       if (r) {
         const bets = await selectAll<{ user_id: string; side: string; amount: number; cash_tick: number | null; payout: number; created_at: string }>(
           "sm_bets", `select=user_id,side,amount,cash_tick,payout,created_at&round_id=eq.${round}&order=created_at`);
-        const close = r.path?.length ? Number(r.path[r.path.length - 1]) : null;
+        const close = isOver(r) && r.path?.length ? Number(r.path[r.path.length - 1]) : null;
         results.push({
           game: "Stock Market", round, at: r.starts_at, info: { close, result: close === null ? null : close > 1 ? "Up" : close < 1 ? "Down" : "Flat", settled: r.settled },
           bets: bets.filter((b) => seen(b.user_id)).map((b) => ({

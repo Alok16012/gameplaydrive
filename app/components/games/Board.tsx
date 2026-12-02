@@ -130,6 +130,26 @@ async function fetchOutcomeMode(gameId: string): Promise<"fair" | "force_win" | 
   return "fair";
 }
 
+type OutcomeMode = "fair" | "force_win" | "force_loss";
+
+/**
+ * The outcome the server drew for the game in progress when its entry was paid (migration 125): the dice / the
+ * computer lean that way, and the server only pays a win on a game it drew as winnable. The entry is sent without
+ * waiting, so right after it this asks a few times until the stake is there. Until it is known the game plays as
+ * force_loss (a lost game is never paid, so nothing can be claimed that the server would refuse).
+ */
+async function fetchStakeMode(gameId: string, tries: number): Promise<OutcomeMode> {
+  for (let i = 0; i < tries; i++) {
+    if (i > 0) await sleep(500);
+    try {
+      const { data, error } = await supabase().rpc("game_stake_mode", { p_game: gameId });
+      if (error?.code === "PGRST202") return fetchOutcomeMode(gameId); // database from before 125
+      if (!error && (data === "fair" || data === "force_win" || data === "force_loss")) return data;
+    } catch {}
+  }
+  return "force_loss";
+}
+
 /** How hard the outcome mode leans on the dice (see diceWeights). */
 const LEAN = { capture: 1.7, score: 1.6, open: 1.35, stuck: 1.5 };
 
@@ -172,7 +192,9 @@ function diceWeights(p: number, t: number[][], seats: number[], mode: "force_win
     const moves = mine.some((from) => (from === -1 && d === 6) || (from >= 0 && from + d <= 56));
     if (captures) w *= lean(LEAN.capture);
     // The player's last token home decides the game: under force_loss it is noticeably harder to roll.
-    if (scores) w *= p === 0 && homeNow === 3 && !helped ? 0.35 : lean(LEAN.score);
+    // The player's last token home decides the game. On a game the server drew as lost that number never comes
+    // (the server would refuse the prize), so the game always goes to a bot.
+    if (scores) w *= p === 0 && homeNow === 3 && !helped ? 0 : lean(LEAN.score);
     if (opens) w *= lean(LEAN.open);
     if (!moves) w *= lean(1 / LEAN.stuck);
     return w;
@@ -302,14 +324,18 @@ function Ludo({ nav, table, buyIn, players = 4 }: { nav: Nav; table: string; buy
   const gameNo = useRef(0); // bumps on every new game so a bot loop from the last game stops
   const [outcomeMode, setOutcomeMode] = useState<"fair" | "force_win" | "force_loss">("fair");
   const outcomeRef = useRef<"fair" | "force_win" | "force_loss">("fair");
-  const refreshOutcome = () => {
-    fetchOutcomeMode("ludo").then((m) => {
+  const outcomeSeq = useRef(0);
+  const refreshOutcome = (tries: number) => {
+    const seq = ++outcomeSeq.current;
+    outcomeRef.current = "force_loss"; // until the server says otherwise
+    fetchStakeMode("ludo", tries).then((m) => {
+      if (seq !== outcomeSeq.current) return;
       outcomeRef.current = m;
       setOutcomeMode(m);
     });
   };
   useEffect(() => {
-    refreshOutcome();
+    refreshOutcome(1); // a game carried on after Back / a reload: its stake is already there
   }, []);
 
   // Turn clock: a ring runs round the active player's photo. Restarted for every turn (and bonus roll).
@@ -587,13 +613,13 @@ function Ludo({ nav, table, buyIn, players = 4 }: { nav: Nav; table: string; buy
   };
 
   const start = () => {
-    refreshOutcome();
-    if (!debit(buyIn, `${label} • Entry`)) {
+    if (!debit(buyIn, `${label} • Entry`, SEATS.length)) {
       setLowBal(true);
       setStarted(false);
       setWinner(null);
       return showToast("Not enough coins — ask your agent");
     }
+    refreshOutcome(8);
     setLowBal(false);
     gameNo.current += 1;
     if (games.current++ > 0) setNames(["You", ...pickBots(3, names).map((b) => b.name)]);
@@ -923,11 +949,18 @@ function Chess({ nav, table, buyIn }: { nav: Nav; table: string; buyIn: number }
   const myPromo = (k: string) => (me === "w" ? k : k.toLowerCase());
   const [outcomeMode, setOutcomeMode] = useState<"fair" | "force_win" | "force_loss">("fair");
   const outcomeRef = useRef<"fair" | "force_win" | "force_loss">("fair");
-  useEffect(() => {
-    fetchOutcomeMode("chess").then((m) => {
+  const outcomeSeq = useRef(0);
+  const refreshOutcome = (tries: number) => {
+    const seq = ++outcomeSeq.current;
+    outcomeRef.current = "force_loss"; // until the server says otherwise
+    fetchStakeMode("chess", tries).then((m) => {
+      if (seq !== outcomeSeq.current) return;
       outcomeRef.current = m;
       setOutcomeMode(m);
     });
+  };
+  useEffect(() => {
+    refreshOutcome(1); // a game carried on after Back / a reload: its stake is already there
   }, []);
   void outcomeMode;
 
@@ -1170,6 +1203,7 @@ function Chess({ nav, table, buyIn }: { nav: Nav; table: string; buyIn: number }
       setDone(null);
       return showToast("Not enough coins — ask your agent");
     }
+    refreshOutcome(8);
     setLowBal(false);
     over.current = false;
     gameNo.current += 1;

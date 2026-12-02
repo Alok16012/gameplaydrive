@@ -16,7 +16,8 @@ interface Store {
   txns: Txn[];
   hidden: boolean;
   toggleHidden: () => void;
-  debit: (amount: number, game: string) => boolean;
+  /** `seats`: players at the table (Ludo 2 or 4) — the server sets the prize cap and the win share from it. */
+  debit: (amount: number, game: string, seats?: number) => boolean;
   credit: (amount: number, game: string, label?: string) => void;
   limits: { deposit: number; loss: number; session: number };
   setLimits: (l: { deposit: number; loss: number; session: number }) => void;
@@ -154,17 +155,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [setBal]);
 
   const debit = useCallback(
-    (amount: number, game: string) => {
+    (amount: number, game: string, seats?: number) => {
       const amt = Math.round(amount);
       if (amt <= 0) return true;
       if (balRef.current < amt) return false;
       setBal(balRef.current - amt);
-      supabase().rpc("game_bet", { amount: amt, p_note: game }).then(({ data, error }) => {
+      const bet = (withSeats: boolean) => supabase().rpc("game_bet", { amount: amt, p_note: game, ...(withSeats ? { p_seats: seats } : {}) });
+      (async () => {
+        let { data, error } = await bet(seats !== undefined);
+        // A database from before migration 125 has no p_seats: place the bet the old way.
+        if (error?.code === "PGRST202" && seats !== undefined) ({ data, error } = await bet(false));
         if (error) {
           showToast(errText(error));
           refresh();
         } else if (typeof data === "number") refreshSoon();
-      });
+      })();
       return true;
     },
     [setBal, showToast, refresh, refreshSoon],

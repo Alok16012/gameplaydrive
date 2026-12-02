@@ -44,7 +44,7 @@ function outcome(r: RoundResult) {
   }
   if (r.game === "Ludo") return `${i.players} players • entry ${fmt(Number(i.entry))} • pot ${fmt(Number(i.pot))} • ${i.status}${i.winner ? ` • Won by ${i.winner} (${fmt(Number(i.prize))})` : ""}`;
   if (r.game === "Roulette") return `Ball landed on ${rouletteText(Number(i.number))}${i.spin ? ` • Spin #${i.spin}` : ""}`;
-  if (r.game === "Aviator") return `Crashed at ${Number(i.crash).toFixed(2)}x${i.settled ? "" : " • still running"}`;
+  if (r.game === "Aviator") return i.crash === null || i.crash === undefined ? "Round still running — result shown when it ends" : `Crashed at ${Number(i.crash).toFixed(2)}x`;
   if (r.game === "Stock Market") return i.close === null ? "Not closed yet" : `Closed ${i.result} (${Number(i.close).toFixed(4)})`;
   if (r.legacy) return "Played before round details were saved — stake and payout only";
   const c = i.cards as Record<string, unknown> | null;
