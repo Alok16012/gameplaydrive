@@ -204,7 +204,7 @@ function Shell() {
   const wide = isWide(route.name);
   const body = (
     <GoHomeContext.Provider value={GAME_ROUTES.has(route.name) ? goHome : null}>
-      <ScreenBoundary key={stack.length + route.name}><div>{screen}</div></ScreenBoundary>
+      <ScreenBoundary key={stack.length + route.name + ("game" in route ? route.game : "")} where={route.name + ("game" in route ? `:${route.game}` : "")}><div>{screen}</div></ScreenBoundary>
     </GoHomeContext.Provider>
   );
   return (

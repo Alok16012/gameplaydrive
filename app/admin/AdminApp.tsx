@@ -16,6 +16,7 @@ import { CREATES, ROLE_LABEL, coins, createAccount, downline, fmtPhone, ownerOpt
 import { JiliAdmin } from "./JiliAdmin";
 import { staffEmail } from "../lib/loginEmail";
 import { apiFetch, errText, supabase } from "../lib/supabase";
+import { ScreenBoundary } from "../components/ui";
 import { AgentPaymentView } from "./AgentPaymentView";
 import { PaymentRequestsBadge, PaymentRequestsView } from "./PaymentRequestsView";
 import { OutcomeControlView } from "./OutcomeControlView";
@@ -53,7 +54,7 @@ export default function AdminApp() {
   }, [me?.id, me?.role]);
   useEffect(() => (me?.id && me.role !== "player" ? keepOnline() : undefined), [me?.id, me?.role]);
   // One device per account: signed in elsewhere → this console signs out.
-  useSingleSession("staff", !!me && me.role !== "player", () => supabase().auth.signOut());
+  useSingleSession("staff", !!me && me.role !== "player", () => supabase().auth.signOut({ scope: "local" })); // this device only
 
   if (me === undefined) return <div className="min-h-dvh bg-[#070b22]" />;
   if (!me || me.role === "player" || me.status !== "Active") return <AdminLogin blocked={me ? (me.role === "player" ? "player" : "frozen") : null} />;
@@ -191,6 +192,8 @@ export default function AdminApp() {
           </div>
         </div>
         <div className="p-4 lg:p-8 max-w-6xl">
+          {/* One section crashing shows a message here; the menu stays, so the rest of the console is still usable. */}
+          <ScreenBoundary key={sec} where={`admin:${sec}`} note="This section hit an error. Reload, or open another section." inline>
           {sec === "dashboard" && <Dashboard {...ctx} go={setSec} />}
           {sec === "alerts" && <AlertsView me={me} />}
           {sec === "outcome" && <OutcomeControlView me={me} accounts={accounts} />}
@@ -219,6 +222,7 @@ export default function AdminApp() {
             />
           )}
           {sec === "audit" && <AuditView {...ctx} />}
+        </ScreenBoundary>
         </div>
       </main>
 

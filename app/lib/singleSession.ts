@@ -38,7 +38,11 @@ export function useSingleSession(scope: "player" | "staff", active: boolean, onK
       if (!mine) return;
       const { data, error } = await supabase().rpc("session_tag");
       if (!alive || error || data == null) return; // offline or not set up: never sign out on a failed check
-      if (data !== mine) {
+      // A sign-in that was claiming its tag while this check was on its way has since stored the new one: compare
+      // with the tag as it is now, or a fresh login signs itself out.
+      const now = localTag(scope);
+      if (!now) return;
+      if (data !== now) {
         try { localStorage.removeItem(key(scope)); } catch { /* ignore */ }
         kicked.current();
       }

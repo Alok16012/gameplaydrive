@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, LogOut } from "lucide-react";
 import { inr, type Card as UiCard } from "../../lib/data";
 import { useStore } from "../../lib/store";
-import { supabase } from "../../lib/supabase";
+import { fetchT, supabase } from "../../lib/supabase";
 import { clearActive } from "../../lib/rejoin";
 import { dealSound, sfx, useSoundOnRise } from "../../lib/sound";
 import { HomeButton, Money, PlayingCard, Sheet } from "../ui";
@@ -50,9 +50,14 @@ async function getAuthToken(): Promise<string> {
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const token = await getAuthToken();
-  const r = await fetch(path, { ...init, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) } });
+  let r: Response;
+  try {
+    r = await fetchT(path, { ...init, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) } }, 12000);
+  } catch {
+    throw new Error("The network is slow — please try again");
+  }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok && r.status !== 409) throw new Error(j.error ?? "Something went wrong");
+  if (!r.ok && r.status !== 409) throw Object.assign(new Error(j.error ?? "Something went wrong"), { status: r.status });
   return j as T;
 }
 
@@ -106,6 +111,7 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
   const tableId = useRef<string | null>(null);
   const offset = useRef(0); // server clock − local clock
   const polling = useRef(false);
+  const lastRejoin = useRef(0); // when the screen last sat down again by itself
   const lastEvent = useRef<{ handId: string; seq: number } | null>(null); // last animated event; seq restarts every hand
   const coinIdGen = useRef(0);
 
@@ -122,14 +128,37 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
   // Sit down, then follow the table.
   useEffect(() => {
     let alive = true;
-    api<TableResponse>("/api/teenpatti/join", { method: "POST", body: JSON.stringify(code ? { code } : { boot: buyIn, ...(avoid ? { avoid } : {}) }) })
+    const join = async () => {
+      const r = await api<TableResponse>("/api/teenpatti/join", { method: "POST", body: JSON.stringify(code ? { code } : { boot: buyIn, ...(avoid ? { avoid } : {}) }) });
+      if (!r?.table) throw new Error((r as { error?: string } | null)?.error ?? "The table is busy — please try again"); // a 409 comes back as { error }
+      return r;
+    };
+    join()
       .then((r) => { if (!alive) return; tableId.current = r.table.id; take(r); })
       .catch((e) => alive && setErr(e.message));
     const poll = async () => {
       if (!tableId.current || polling.current || inflight.current) return;
       polling.current = true;
-      try { take(await api<TableResponse>(`/api/teenpatti/state?table=${tableId.current}`)); } catch (e) { if (alive) setErr((e as Error).message); }
-      polling.current = false;
+      try {
+        take(await api<TableResponse>(`/api/teenpatti/state?table=${tableId.current}`));
+      } catch (e) {
+        // Away too long (phone locked, app in the background) and the table gave the seat up: every poll then
+        // answers "not at this table" and the screen sat frozen on the old hand. Sit down again instead.
+        const st = (e as { status?: number }).status;
+        if (alive && (st === 403 || st === 404) && Date.now() - lastRejoin.current < 30000) {
+          tableId.current = null; setResp(null); setErr((e as Error).message); // dropped again straight away: stop and say so
+        } else if (alive && (st === 403 || st === 404)) {
+          lastRejoin.current = Date.now();
+          try {
+            const r = await join();
+            if (alive) { tableId.current = r.table.id; newest.current = { hand: 0, version: 0 }; lastEvent.current = null; take(r); showToast("You were away — seated again"); }
+          } catch (e2) {
+            if (alive) { tableId.current = null; setResp(null); setErr((e2 as Error).message); }
+          }
+        } else if (alive) setErr((e as Error).message);
+      } finally {
+        polling.current = false;
+      }
     };
     const t = setInterval(poll, 1000);
     const clock = setInterval(() => setNow(Date.now()), 250);

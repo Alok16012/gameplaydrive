@@ -7,6 +7,21 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 let client: SupabaseClient | null = null;
 
+/**
+ * fetch() that gives up after `ms`. Nothing in the app had a time limit: one request that never answered (wifi → 4G
+ * switch, a stalled connection) left a table frozen, a spinner or the splash up until the page was reloaded.
+ */
+export function fetchT(input: RequestInfo | URL, init: RequestInit = {}, ms = 15000): Promise<Response> {
+  const ctl = new AbortController();
+  const outer = init.signal;
+  if (outer) {
+    if (outer.aborted) ctl.abort();
+    else outer.addEventListener("abort", () => ctl.abort(), { once: true });
+  }
+  const t = setTimeout(() => ctl.abort(), ms);
+  return fetch(input, { ...init, signal: ctl.signal }).finally(() => clearTimeout(t));
+}
+
 // The admin console and the player app keep separate sessions, so signing in or out on /admin never logs the
 // player out of a table (and the other way round) when both are open in the same browser.
 export function supabase(): SupabaseClient {
@@ -14,6 +29,7 @@ export function supabase(): SupabaseClient {
     const staff = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
     client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
       auth: { storageKey: staff ? "gamehub-staff-auth" : "gamehub-player-auth" },
+      global: { fetch: (input, init) => fetchT(input, init) },
     });
   }
   return client;
@@ -25,6 +41,7 @@ export const fire = (q: PromiseLike<unknown>) => { Promise.resolve(q).catch(() =
 /** Turn a Supabase / Postgres error into a sentence for the UI. */
 export const errText = (e: unknown) => {
   const msg = e && typeof e === "object" && "message" in e ? String((e as { message: string }).message) : "Something went wrong";
+  if (/abort/i.test(msg)) return "The network is slow — please try again";
   // A database "permission denied" here means the request went out without a signed-in session.
   return /permission denied/i.test(msg) ? "Your session has ended. Please log in again." : msg;
 };
@@ -61,13 +78,13 @@ export async function authToken(): Promise<string> {
  *  retried; if the server still rejects it, the dead session is signed out so the login screen shows. */
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const send = async (token: string) =>
-    fetch(path, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${token}` } });
+    fetchT(path, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${token}` } }, 25000);
   let r = await send(await authToken());
   if (r.status === 401) {
     const { data } = await supabase().auth.refreshSession();
     if (data.session?.access_token) r = await send(data.session.access_token);
     if (r.status === 401) {
-      await supabase().auth.signOut();
+      await supabase().auth.signOut({ scope: "local" }); // this device only (see store.signOut)
       throw new Error("Your session has ended. Please log in again.");
     }
   }

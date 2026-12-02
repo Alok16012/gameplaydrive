@@ -240,42 +240,54 @@ export function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) =
   );
 }
 
-/** Keeps one broken screen from blanking the whole app; the player can reload and rejoin their table. */
-export class ScreenBoundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
+/** Send a crash to the server, so one on a phone can be read there (app_settings.client_errors). Never throws. */
+export function reportClientError(error: unknown, componentStack = "", where = "") {
+  try {
+    const e = error as { message?: string; stack?: string } | null;
+    const body = JSON.stringify({
+      message: e?.message ?? String(error), stack: `${e?.stack ?? ""}\n${componentStack}`.slice(0, 4000),
+      route: (typeof location !== "undefined" ? location.pathname + location.hash : "") + (where ? ` [${where}]` : ""), build: process.env.NEXT_PUBLIC_BUILD_ID ?? "dev",
+    });
+    let token = "";
+    try {
+      for (const k of ["gamehub-player-auth", "gamehub-staff-auth"]) {
+        const raw = localStorage.getItem(k);
+        const t = raw ? (JSON.parse(raw) as { access_token?: string }).access_token : undefined;
+        if (t) { token = t; break; }
+      }
+    } catch { token = ""; }
+    fetch("/api/client-error", { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body, keepalive: true }).catch(() => {});
+  } catch { /* reporting must never throw */ }
+}
+
+/** What a crashed screen shows instead of a blank page. */
+export function CrashScreen({ note, full = true }: { note?: string; full?: boolean }) {
+  return (
+    <div className={`${full ? "min-h-dvh" : "py-24"} grid place-items-center px-8 text-center`}>
+      <div>
+        <div className="text-lg font-semibold">Something went wrong</div>
+        <div className="text-sm text-[var(--ink-soft)] mt-1">{note ?? "If you were at a table, you'll be seated again when you come back."}</div>
+        <button onClick={() => location.reload()} className="btn-green pill px-6 py-2.5 mt-5 text-sm">Reload</button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Keeps one broken screen from blanking the whole app; the player can reload and rejoin their table.
+ * `where` names the screen in the crash report (the URL is always "/"); `note` / `inline` are for the admin console.
+ */
+export class ScreenBoundary extends Component<{ children: React.ReactNode; where?: string; note?: string; inline?: boolean }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error("Screen crashed", error);
-    // Report it, so a crash on a phone can be read from the server (app_settings.client_errors).
-    try {
-      const e = error as { message?: string; stack?: string } | null;
-      const body = JSON.stringify({
-        message: e?.message ?? String(error), stack: `${e?.stack ?? ""}\n${info.componentStack ?? ""}`.slice(0, 4000),
-        route: typeof location !== "undefined" ? location.pathname + location.hash : "", build: process.env.NEXT_PUBLIC_BUILD_ID ?? "dev",
-      });
-      let token = "";
-      try {
-        for (const k of ["gamehub-player-auth", "gamehub-staff-auth"]) {
-          const raw = localStorage.getItem(k);
-          const t = raw ? (JSON.parse(raw) as { access_token?: string }).access_token : undefined;
-          if (t) { token = t; break; }
-        }
-      } catch { token = ""; }
-      fetch("/api/client-error", { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body, keepalive: true }).catch(() => {});
-    } catch { /* reporting must never throw */ }
+    reportClientError(error, info.componentStack ?? "", this.props.where);
   }
   render() {
     if (!this.state.failed) return this.props.children;
-    return (
-      <div className="min-h-dvh grid place-items-center px-8 text-center">
-        <div>
-          <div className="text-lg font-semibold">Something went wrong</div>
-          <div className="text-sm text-[var(--ink-soft)] mt-1">If you were at a table, you&apos;ll be seated again when you come back.</div>
-          <button onClick={() => location.reload()} className="btn-green pill px-6 py-2.5 mt-5 text-sm">Reload</button>
-        </div>
-      </div>
-    );
+    return <CrashScreen note={this.props.note} full={!this.props.inline} />;
   }
 }

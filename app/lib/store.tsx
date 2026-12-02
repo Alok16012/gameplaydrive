@@ -173,7 +173,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [player?.id, refresh, refreshSoon, setBal]);
 
   const signOut = useCallback(async () => {
-    await supabase().auth.signOut();
+    // This device only. The default (global) also revokes every other device's session — so when an old phone was
+    // signed out for "opened on another device", the new phone was thrown out too once its token came up for renewal.
+    await supabase().auth.signOut({ scope: "local" });
     setPlayer(null);
     setBal(0);
     setTxns([]);
