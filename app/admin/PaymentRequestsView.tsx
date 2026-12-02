@@ -6,6 +6,12 @@ import { Check, X, ArrowDownLeft, Plus } from "lucide-react";
 
 const PR_CHANGED_EVENT = "khelobaazi:payment-requests-changed";
 
+// supabase().channel(name) hands back the SAME channel when the name is already open, and adding a listener to a
+// channel that is already subscribed throws — which took the whole admin page down (the badge is mounted twice:
+// sidebar + mobile tab bar). Every subscription gets its own name.
+let channelSeq = 0;
+const uniqueChannel = (base: string) => `${base}-${++channelSeq}-${Math.random().toString(36).slice(2, 8)}`;
+
 /** Live red badge on the Payment Requests tab showing pending Deposit & Withdrawal counts. */
 export function PaymentRequestsBadge() {
   const [counts, setCounts] = useState<{ deposit: number; withdraw: number }>({ deposit: 0, withdraw: 0 });
@@ -29,7 +35,7 @@ export function PaymentRequestsBadge() {
     loadCounts();
     const sb = supabase();
     const ch = sb
-      .channel("admin-payment-requests-badge")
+      .channel(uniqueChannel("admin-payment-requests-badge"))
       .on("postgres_changes", { event: "*", schema: "public", table: "payment_requests" }, () => {
         loadCounts();
       })
@@ -90,7 +96,7 @@ export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () =
     loadRequests();
     const sb = supabase();
     const ch = sb
-      .channel("admin-payment-requests-list")
+      .channel(uniqueChannel("admin-payment-requests-list"))
       .on("postgres_changes", { event: "*", schema: "public", table: "payment_requests" }, () => {
         loadRequests();
       })
