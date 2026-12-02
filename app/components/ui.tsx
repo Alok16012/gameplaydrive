@@ -109,7 +109,7 @@ export function HomeButton({ className = "w-9 h-9 grid place-items-center rounde
 
 export function Header({ title, sub, onBack, right, icon }: { title: string; sub?: string; onBack?: () => void; right?: React.ReactNode; icon?: React.ReactNode }) {
   return (
-    <div className="sticky top-0 z-20 flex items-center gap-3 px-4 pt-5 pb-3 bg-[#0b1030]/85 backdrop-blur-md">
+    <div className="sticky top-0 z-20 flex items-center gap-3 px-4 pt-5 pb-3 bg-[#0b1030]">
       {onBack && (
         <button onClick={onBack} className="w-9 h-9 -ml-1 grid place-items-center rounded-full hover:bg-white/5" aria-label="Back">
           <ChevronLeft size={24} />
@@ -136,7 +136,7 @@ export function BottomNav({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void })
     { id: "more", label: "More", Icon: Menu },
   ];
   return (
-    <nav className="lg:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] md:max-w-none z-30 bg-[#0a0f2c]/95 backdrop-blur-md border-t border-white/5 pb-[env(safe-area-inset-bottom)]">
+    <nav className="lg:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] md:max-w-none z-30 bg-[#0a0f2c] border-t border-white/5 pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-4">
         {items.map(({ id, label, Icon }) => {
           const on = tab === id;
@@ -163,7 +163,7 @@ const NAV_ITEMS: { id: Tab; label: string; Icon: typeof Home }[] = [
 export function SideNav({ tab, onTab, onNotifications }: { tab?: Tab; onTab: (t: Tab) => void; onNotifications: () => void }) {
   const { player, total } = useStore();
   return (
-    <aside className="hidden lg:flex sticky top-0 h-dvh w-60 shrink-0 flex-col border-r border-white/5 bg-[#0a0f2c]/80 backdrop-blur-md px-4 py-6">
+    <aside className="hidden lg:flex sticky top-0 h-dvh w-60 shrink-0 flex-col border-r border-white/5 bg-[#0a0f2c] px-4 py-6">
       <button onClick={() => onTab("home")} className="text-left font-bold text-xl tracking-tight px-2">
         <span className="text-amber-400 mr-1">♠</span><span className="text-white">Khelo</span><span className="gold-text">baazi</span>
       </button>

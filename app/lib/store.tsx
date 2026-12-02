@@ -13,7 +13,10 @@ export interface Player { id: string; code: string; name: string; first: string;
 
 interface Store {
   total: number;
-  txns: Txn[];
+  /** The player's last 300 ledger lines — read them through useLedger(), which keeps them loaded while on screen. */
+  ledger: Txn[];
+  /** Keep the ledger loaded and fresh while the caller is mounted (returns the cleanup). */
+  watchLedger: () => () => void;
   hidden: boolean;
   toggleHidden: () => void;
   /** `seats`: players at the table (Ludo 2 or 4) — the server sets the prize cap and the win share from it. */
@@ -52,11 +55,14 @@ const KIND: Record<string, { type: TxnType; title: string }> = {
   refund: { type: "bonus", title: "Refund" },
 };
 
+// One formatter for every row: building one per row (toLocaleString with options) is slow on cheap phones.
+const WHEN = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
 export const toTxn = (r: LedgerRow): Txn => ({
   id: String(r.id),
   type: KIND[r.kind]?.type ?? "bet",
   title: KIND[r.kind]?.title ?? r.kind,
-  sub: `${r.note ?? ""} • ${new Date(r.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`,
+  sub: `${r.note ?? ""} • ${WHEN.format(new Date(r.created_at))}`,
   amount: r.amount,
   status: "Success",
   at: r.created_at,
@@ -79,18 +85,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 2200);
   }, []);
 
+  // The ledger (300 rows) is only shown on the wallet / history / profile screens. Every bet, win, focus and
+  // wallet event used to reload and re-format all of it and re-render the whole app; now it is loaded only while one
+  // of those screens is open (useLedger), and everything else reloads just the balance.
+  const ledgerUsers = useRef(0);
+  const loadLedger = useCallback(async (uid: string) => {
+    const { data: l } = await supabase().from("ledger").select("id, amount, kind, note, created_at").eq("user_id", uid).order("id", { ascending: false }).limit(300); // id: the order they were written, even within one second
+    if (l) setTxns((l as LedgerRow[]).map(toTxn));
+  }, []);
+
   const refresh = useCallback(async () => {
     const sb = supabase();
     const { data: s } = await sb.auth.getSession();
     const uid = s.session?.user.id;
     if (!uid) return;
-    const [{ data: w }, { data: l }] = await Promise.all([
+    const [{ data: w }] = await Promise.all([
       sb.from("wallets").select("coins").eq("user_id", uid).maybeSingle(),
-      sb.from("ledger").select("id, amount, kind, note, created_at").eq("user_id", uid).order("id", { ascending: false }).limit(300), // id: the order they were written, even within one second
+      ledgerUsers.current > 0 ? loadLedger(uid) : null,
     ]);
     if (w) setBal(Math.max(0, w.coins - held.current));
-    setTxns(((l ?? []) as LedgerRow[]).map(toTxn));
-  }, [setBal]);
+  }, [setBal, loadLedger]);
+
+  const watchLedger = useCallback(() => {
+    ledgerUsers.current += 1;
+    supabase().auth.getSession().then(({ data }) => { const uid = data.session?.user.id; if (uid) loadLedger(uid); });
+    return () => { ledgerUsers.current -= 1; };
+  }, [loadLedger]);
 
   // Batch history reloads while a game fires several bets in a row.
   const refreshSoon = useCallback(() => {
@@ -133,8 +153,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const sb = supabase();
     const ch = sb
       .channel(`wallet-sync-${uid}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "wallets", filter: `user_id=eq.${uid}` }, () => {
-        refresh();
+      .on("postgres_changes", { event: "*", schema: "public", table: "wallets", filter: `user_id=eq.${uid}` }, (payload) => {
+        // The event carries the new balance: show it at once, and reload (debounced) only for the ledger.
+        const coins = (payload.new as { coins?: unknown } | null)?.coins;
+        if (typeof coins === "number") {
+          setBal(Math.max(0, coins - held.current));
+          if (ledgerUsers.current > 0) refreshSoon();
+        } else refreshSoon();
       })
       .subscribe();
     const onFocus = () => { if (!document.hidden) refresh(); };
@@ -145,7 +170,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [player?.id, refresh]);
+  }, [player?.id, refresh, refreshSoon, setBal]);
 
   const signOut = useCallback(async () => {
     await supabase().auth.signOut();
@@ -193,11 +218,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<Store>(
     () => ({
-      total, txns, hidden,
+      total, ledger: txns, watchLedger, hidden,
       toggleHidden: () => setHidden((h) => !h),
       debit, credit, limits, setLimits, toast, showToast, player, signIn, signOut, refresh, applyBalance, holdWinnings,
     }),
-    [total, txns, hidden, debit, credit, limits, toast, showToast, player, signIn, signOut, refresh, applyBalance, holdWinnings],
+    [total, txns, watchLedger, hidden, debit, credit, limits, toast, showToast, player, signIn, signOut, refresh, applyBalance, holdWinnings],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -207,4 +232,11 @@ export function useStore() {
   const s = useContext(Ctx);
   if (!s) throw new Error("useStore outside StoreProvider");
   return s;
+}
+
+/** The player's ledger (last 300 lines), kept loaded and fresh while the calling screen is open. */
+export function useLedger(): Txn[] {
+  const { ledger, watchLedger } = useStore();
+  useEffect(() => watchLedger(), [watchLedger]);
+  return ledger;
 }

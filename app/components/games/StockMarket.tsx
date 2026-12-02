@@ -105,10 +105,19 @@ export function StockMarket({ nav }: { nav: Nav }) {
     return () => clearInterval(t);
   }, [live]);
 
+  // One poll at a time: the next is scheduled when the last one answers (or after 4 s if it hangs), so requests
+  // can't pile up on a slow connection. Nothing is polled while the tab is hidden; it catches up when it shows again.
   useEffect(() => {
-    pull();
-    const t = setInterval(pull, live ? 300 : 800);
-    return () => clearInterval(t);
+    let stop = false;
+    let t: number | undefined;
+    const loop = async () => {
+      if (!document.hidden) await Promise.race([Promise.resolve(pull()).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+      if (!stop) t = window.setTimeout(loop, live ? 300 : 800);
+    };
+    loop();
+    const onShow = () => { if (!document.hidden) Promise.resolve(pull()).catch(() => {}); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => { stop = true; window.clearTimeout(t); document.removeEventListener("visibilitychange", onShow); };
   }, [pull, live]);
 
   // Where the line is drawn up to (in ticks, fractional), never past what the server has sent.
@@ -351,7 +360,7 @@ export function StockMarket({ nav }: { nav: Nav }) {
 
           {/* Cashed out list */}
           {cashedList.length > 0 && (
-            <div className="absolute left-2 bottom-9 z-10 w-[56%] rounded-lg bg-black/55 backdrop-blur-sm p-1.5 text-[10px] pointer-events-none">
+            <div className="absolute left-2 bottom-9 z-10 w-[56%] rounded-lg bg-black/75 p-1.5 text-[10px] pointer-events-none">
               <div className="text-center text-[#ffd166] font-bold tracking-wide mb-0.5">CASHED OUT</div>
               {cashedList.map((c, i) => (
                 <div key={i} className="grid grid-cols-[1fr_auto_auto] gap-2 px-1 py-[1px] tabular-nums">

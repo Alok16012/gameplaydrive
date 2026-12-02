@@ -58,16 +58,19 @@ function Shell() {
   useNineReturn(auth === "in", (coins) => { refresh(); if (coins > 0) showToast(`🪙 ${coins.toLocaleString("en-IN")} came back from 9Wickets`); });
 
   const enter = useCallback(async (p: Account) => {
-    const { data: agent } = await supabase().from("profiles").select("name").eq("id", p.parentId ?? "").maybeSingle();
-    await Promise.all([
-      signIn({ id: p.id, code: p.code, name: p.name, first: p.name.split(" ")[0], phone: p.phone ? `+91 ${fmtPhone(p.phone)}` : p.username ? `@${p.username}` : "", agent: agent?.name ?? null }),
-      refreshBotConfig(),
+    // The agent's name and the balance load side by side; the bot list is only needed inside a table, so Home
+    // doesn't wait for it.
+    void refreshBotConfig().catch(() => {});
+    const [{ data: agent }] = await Promise.all([
+      supabase().from("profiles").select("name").eq("id", p.parentId ?? "").maybeSingle(),
+      refresh(),
     ]);
+    void signIn({ id: p.id, code: p.code, name: p.name, first: p.name.split(" ")[0], phone: p.phone ? `+91 ${fmtPhone(p.phone)}` : p.username ? `@${p.username}` : "", agent: agent?.name ?? null });
     recordLogin();
     // If must_change_password flag is set, show the force-change modal before letting them play
     if (p.mustChangePassword) setForceChangePw(true);
     setAuth("in");
-  }, [signIn]);
+  }, [signIn, refresh]);
 
   const nav = useMemo<Nav>(
     () => ({
@@ -135,8 +138,15 @@ function Shell() {
   }, [auth]);
 
   // After the splash, resume a saved session if it belongs to an active player.
+  // The saved session is looked up while the splash is on screen (not after it), so a returning player reaches Home
+  // as soon as both are done.
+  const mePromise = useRef<Promise<Account | null> | null>(null);
+  useEffect(() => { mePromise.current ??= loadMe().catch(() => null); }, []);
+  const splashRan = useRef(false); // the splash ends on its timer or on a tap: whichever comes first, once
   const splashDone = useCallback(async () => {
-    const me = await loadMe().catch(() => null);
+    if (splashRan.current) return;
+    splashRan.current = true;
+    const me = await (mePromise.current ?? loadMe().catch(() => null));
     if (me && me.role === "player" && me.status === "Active") { await ensureSessionTag("player"); return enter(me); }
     if (me) await supabase().auth.signOut();
     setAuth((a) => (a === "splash" ? "login" : a));

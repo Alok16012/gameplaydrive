@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { inr, type Txn } from "../../lib/data";
-import { useStore } from "../../lib/store";
+import { useLedger, useStore } from "../../lib/store";
 import { useSupport, whatsappLink } from "../../lib/support";
 import { supabase } from "../../lib/supabase";
 import { Header, Money } from "../ui";
@@ -71,7 +71,8 @@ export function TxnRow({ t }: { t: Txn }) {
 }
 
 export function WalletScreen({ nav }: { nav: Nav }) {
-  const { total, txns, hidden, toggleHidden, player } = useStore();
+  const { total, hidden, toggleHidden, player } = useStore();
+  const txns = useLedger();
   return (
     <div className="pb-28 fadein">
       <Header title="Wallet" onBack={() => nav.reset({ name: "home" })} />
@@ -126,7 +127,8 @@ interface WithdrawRequest {
 
 /** Dedicated Withdrawal page — available balance, eligibility, amount + bank/UPI entry, confirmation, and history. */
 function WithdrawPage({ nav }: { nav: Nav }) {
-  const { player, refresh, total, showToast, txns } = useStore();
+  const { player, refresh, total, showToast } = useStore();
+  const txns = useLedger();
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [withdrawMethod, setWithdrawMethod] = useState<"bank" | "upi">("bank");
   const [acNumber, setAcNumber] = useState("");
@@ -955,7 +957,7 @@ function AddCashInner({ nav }: { nav: Nav }) {
 }
 
 export function Transactions({ nav }: { nav: Nav }) {
-  const { txns } = useStore();
+  const txns = useLedger();
   const [f, setF] = useState<"all" | Txn["type"]>("all");
   const tabs: [typeof f, string][] = [["all", "All"], ["deposit", "Received"], ["winning", "Winnings"], ["bet", "Bets"], ["withdraw", "Taken back"], ["bonus", "Refunds"]];
   const list = txns.filter((t) => f === "all" || t.type === f);

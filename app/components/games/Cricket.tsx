@@ -268,7 +268,7 @@ export function Cricket({ nav, matchId }: { nav: Nav; matchId?: string }) {
     return (
       <div className="min-h-screen bg-[#070b19] text-white pb-28 fadein">
         {/* Sticky Header */}
-        <div className="sticky top-0 z-30 bg-[#0c122c]/95 backdrop-blur-md border-b border-white/10 px-4 py-2.5 flex items-center justify-between">
+        <div className="sticky top-0 z-30 bg-[#0c122c] border-b border-white/10 px-4 py-2.5 flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               onClick={() => setSelectedMatchId(null)}

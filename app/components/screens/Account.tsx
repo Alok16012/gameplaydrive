@@ -6,7 +6,7 @@ import { setPref, useSoundPrefs } from "../../lib/sound";
 import { BadgeCheck, ChevronRight, CircleHelp, Clock3, FileCheck2, Globe, HeartHandshake, History, LogOut, Mail, MessageCircle, Settings as SettingsIcon, ShieldCheck, Wallet as WalletIcon, ChevronDown, Phone, Landmark, IdCard, KeyRound } from "lucide-react";
 import { FAQS, GAMES, inr } from "../../lib/data";
 import { groupRounds } from "../../lib/history";
-import { useStore } from "../../lib/store";
+import { useLedger, useStore } from "../../lib/store";
 import { GameThumb } from "../GameArt";
 import { Avatar, Header, Toggle } from "../ui";
 import type { Nav } from "../nav";
@@ -15,7 +15,8 @@ import { supabase } from "../../lib/supabase";
 import { cardText, rouletteSide, rouletteText, sideLabel, type CardJ } from "../../lib/roundText";
 
 export function More({ nav }: { nav: Nav }) {
-  const { player, txns, total } = useStore();
+  const { player, total } = useStore();
+  const txns = useLedger();
   const [changePwOpen, setChangePwOpen] = useState(false);
   const items: { icon: React.ReactNode; label: string; right?: React.ReactNode; go: () => void; danger?: boolean }[] = [
     { icon: <WalletIcon size={19} />, label: "Wallet", go: () => nav.reset({ name: "wallet" }) },
@@ -144,7 +145,7 @@ function useRoundDetail() {
 }
 
 export function GameHistory({ nav }: { nav: Nav }) {
-  const { txns } = useStore();
+  const txns = useLedger();
   const detail = useRoundDetail();
   const [openId, setOpenId] = useState<string | null>(null);
   // One row per round: total staked, what it paid back and the net result.

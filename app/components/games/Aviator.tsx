@@ -69,16 +69,24 @@ export function Aviator({ nav }: { nav: Nav }) {
   const [autoAt, setAutoAt] = useState(["2.00", "1.50"]);
   const offset = useRef(0);
 
-  const take = useCallback((view: View) => {
+  // Every request gets a number when it is sent; a reply is only applied if no later-sent request has already been
+  // applied. On a slow network an old poll used to land after a newer one (or after a cash-out) and put the plane,
+  // the phase and the balance back.
+  const reqSeq = useRef(0);
+  const applied = useRef(0);
+  const take = useCallback((view: View, id: number) => {
+    if (id < applied.current) return;
+    applied.current = id;
     offset.current = new Date(view.server_now).getTime() - Date.now();
     setV(view);
     applyBalance(view.balance);
   }, [applyBalance]);
 
   const pull = useCallback(async () => {
+    const id = ++reqSeq.current;
     const { data, error } = await supabase().rpc("av_state");
     if (error) setErr(errText(error));
-    else { setErr(""); take(data as View); }
+    else { setErr(""); take(data as View, id); }
   }, [take]);
 
   // Smooth clock for the curve, plus a poll that speeds up while the plane is in the air.
@@ -92,10 +100,19 @@ export function Aviator({ nav }: { nav: Nav }) {
   const startsAt = v ? new Date(v.starts_at).getTime() : 0;
   const crashed = v?.phase === "crashed";
   const flying = !!v && !crashed && serverNow >= startsAt;
+  // One poll at a time: the next is scheduled when the last one answers (or after 4 s if it hangs), so requests
+  // can't pile up on a slow connection. Nothing is polled while the tab is hidden; it catches up when it shows again.
   useEffect(() => {
-    pull();
-    const t = setInterval(pull, flying ? 400 : 900);
-    return () => clearInterval(t);
+    let stop = false;
+    let t: number | undefined;
+    const loop = async () => {
+      if (!document.hidden) await Promise.race([pull().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+      if (!stop) t = window.setTimeout(loop, flying ? 400 : 900);
+    };
+    loop();
+    const onShow = () => { if (!document.hidden) pull().catch(() => {}); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => { stop = true; window.clearTimeout(t); document.removeEventListener("visibilitychange", onShow); };
   }, [pull, flying]);
 
   const m = crashed ? v!.crash ?? 1 : flying ? multAt((serverNow - startsAt) / 1000) : 1;
@@ -119,10 +136,11 @@ export function Aviator({ nav }: { nav: Nav }) {
 
   const act = async (fn: "av_bet" | "av_cancel" | "av_cashout", slot: number, args: Record<string, unknown> = {}) => {
     setBusy(slot);
+    const id = ++reqSeq.current;
     const { data, error } = await supabase().rpc(fn, { p_slot: slot, ...args });
     setBusy(null);
     if (error) { showToast(errText(error)); pull(); return; }
-    take(data as View);
+    take(data as View, id);
     if (fn === "av_cashout") {
       const b = (data as View).mine.find((x) => x.slot === slot);
       if (b?.cash_mult) { sfx.win(); showToast(`Cashed out at ${b.cash_mult.toFixed(2)}x • +${inr(b.payout)}`); }

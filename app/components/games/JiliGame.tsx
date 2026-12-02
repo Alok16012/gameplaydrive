@@ -44,7 +44,7 @@ export function JiliLobby({ nav }: { nav: Nav }) {
 
   return (
     <div className="min-h-dvh flex flex-col fadein" style={{ background: "radial-gradient(120% 60% at 50% 0%, #3b2306 0%, #120c05 55%, #07060a 100%)" }}>
-      <div className="sticky top-0 z-10 bg-black/40 backdrop-blur px-3 pt-2 pb-2 space-y-2">
+      <div className="sticky top-0 z-10 bg-[#1c1206] px-3 pt-2 pb-2 space-y-2">
         <div className="flex items-center gap-2">
           <button onClick={nav.back} aria-label="Back" className="w-8 h-8 grid place-items-center rounded-full bg-white/10 active:scale-95"><ChevronLeft size={18} /></button>
           <div className="leading-tight">

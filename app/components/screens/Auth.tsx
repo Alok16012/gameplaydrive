@@ -91,7 +91,7 @@ function Die({ size = 56, pips = 5 }: { size?: number; pips?: number }) {
 
 export function Splash({ onDone }: { onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 2600);
+    const t = setTimeout(onDone, 1200); // the session check runs meanwhile; the splash stays up until it answers
     return () => clearTimeout(t);
   }, [onDone]);
   return (
