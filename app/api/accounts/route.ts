@@ -1,4 +1,5 @@
 import { loginEmail } from "../../lib/loginEmail";
+import { cleanMeta } from "../../lib/server/accountMeta";
 import {
   createAuthUser,
   deleteAuthUser,
@@ -46,14 +47,15 @@ export async function POST(req: Request) {
       p_username: username, p_parent: b?.parentId ?? null, p_state: b?.state ?? null,
     });
 
-    if (b?.meta && authId) {
+    const firstMeta = b?.meta ? cleanMeta(b.meta) : null;
+    if (firstMeta && "meta" in firstMeta && authId) {
       try {
         const row = await selectOne<{ key: string; value: Record<string, unknown> }>(
           "app_settings",
           "key=eq.accounts_exchange_meta"
         );
         const allMeta = row?.value || {};
-        allMeta[authId] = b.meta;
+        allMeta[authId] = firstMeta.meta;
         await upsertRow("app_settings", {
           key: "accounts_exchange_meta",
           value: allMeta,

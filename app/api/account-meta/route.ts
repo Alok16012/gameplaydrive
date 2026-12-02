@@ -1,11 +1,14 @@
 import { selectAll, selectOne, upsertRow, userFromToken } from "../../lib/server/supabaseAdmin";
+import { cleanMeta } from "../../lib/server/accountMeta";
 
 // GET  /api/account-meta?id=<accountId> — Fetch exchange partnership & points metadata for an account.
 //      With an id it also returns live `stats` from the ledger: the account's own deposits / withdrawals, and the
 //      turnover, client P/L and open exposure of every player under it (or of the player itself), plus each side's
 //      share of the P/L per the saved User Part / Our Part. Needs the caller's token; only the Super Admin and the
 //      account's upline may read it.
-// POST /api/account-meta — Update exchange partnership & points metadata for an account.
+// POST /api/account-meta — Update exchange partnership & points metadata for an account. Only the Super Admin and
+//      the account's upline may change it (never the account itself: these numbers are its own profit share), and
+//      only the known fields are stored.
 
 export interface UserExchangeMeta {
   partnershipName?: string;
@@ -61,27 +64,19 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => null);
   const id = String(body?.id || "");
-  const metaUpdate = body?.meta as UserExchangeMeta | undefined;
-
-  if (!id || !metaUpdate) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
     return Response.json({ error: "Missing account ID or meta data" }, { status: 400 });
   }
-  // Client P/L and points are computed from the ledger, never stored.
-  delete metaUpdate.clientPL;
-  delete metaUpdate.availablePts;
-  for (const k of ["userPart", "ourPart"] as const) {
-    if (metaUpdate[k] === undefined) continue;
-    const v = Number(metaUpdate[k]);
-    if (!Number.isFinite(v) || v < 0 || v > 100) {
-      return Response.json({ error: "User Part / Our Part must be between 0 and 100" }, { status: 400 });
-    }
-    metaUpdate[k] = v;
-  }
-  if ((metaUpdate.userPart ?? 0) + (metaUpdate.ourPart ?? 0) > 100) {
-    return Response.json({ error: "User Part + Our Part cannot be more than 100" }, { status: 400 });
-  }
+  // Client P/L and points are computed from the ledger, never stored; anything else unknown is dropped.
+  const cleaned = cleanMeta(body?.meta);
+  if ("error" in cleaned) return Response.json({ error: cleaned.error }, { status: 400 });
+  const metaUpdate = cleaned.meta;
 
   try {
+    const profiles = await selectAll<Profile>("profiles", "select=id,parent_id,role");
+    if (!profiles.some((p) => p.id === id)) return Response.json({ error: "No such account" }, { status: 404 });
+    if (!canEdit(profiles, actor.id, id)) return Response.json({ error: "Not allowed" }, { status: 403 });
+
     const row = await selectOne<{ key: string; value: Record<string, UserExchangeMeta> }>(
       "app_settings",
       "key=eq.accounts_exchange_meta"
@@ -114,6 +109,15 @@ function canSee(profiles: Profile[], actorId: string, targetId: string) {
     if (cur.id === actorId) return true;
   }
   return false;
+}
+
+/** Who may change an account's partnership: the Super Admin, or a staff account above it — never the account itself. */
+function canEdit(profiles: Profile[], actorId: string, targetId: string) {
+  const byId = new Map(profiles.map((p) => [p.id, p]));
+  const actor = byId.get(actorId);
+  if (!actor || actor.role === "player") return false;
+  if (actor.role === "superadmin") return true;
+  return actorId !== targetId && canSee(profiles, actorId, targetId);
 }
 
 export interface AccountStats {

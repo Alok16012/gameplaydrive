@@ -24,9 +24,17 @@ let latest: All = {};
 
 export function loadGameSettings(): Promise<All> {
   if (cache && Date.now() - cache.at < 60000) return cache.p;
-  const p = Promise.resolve(supabase().from("app_settings").select("value").eq("key", "games").maybeSingle())
-    .then(({ data }) => { latest = (data?.value ?? {}) as All; return latest; })
-    .catch(() => latest);
+  // game_settings_public() (migration 127) is app_settings.games without the house-only fields; players can no
+  // longer read the table itself. A database from before 127 has no such function: read the row as before.
+  const p = (async () => {
+    const sb = supabase();
+    const r = await sb.rpc("game_settings_public");
+    if (!r.error) { latest = (r.data ?? {}) as All; return latest; }
+    if (r.error.code !== "PGRST202") return latest;
+    const { data } = await sb.from("app_settings").select("value").eq("key", "games").maybeSingle();
+    if (data) latest = (data.value ?? {}) as All;
+    return latest;
+  })().catch(() => latest);
   cache = { at: Date.now(), p };
   return p;
 }
