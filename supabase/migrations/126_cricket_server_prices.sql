@@ -44,7 +44,9 @@ begin
   -- server-side price, so that is the only market taken. In play, odds older than 10 minutes are suspended
   -- (the same rule the screen shows, app/lib/server/oddsApi.ts).
   if p_market_type <> 'MATCH_ODDS' or coalesce(p_sport, 'cricket') <> 'cricket' then raise exception 'This market is closed'; end if;
-  select data into feed from odds_cache where key = 'cricket';
+  -- (A database where migration 039 was never run has no odds_cache: no server price, so no bets.)
+  if to_regclass('public.odds_cache') is null then raise exception 'This market is closed'; end if;
+  execute $q$select data from public.odds_cache where key = 'cricket'$q$ into feed;
   select e into ev from jsonb_array_elements(coalesce(feed -> 'events', '[]'::jsonb)) e where e ->> 'id' = p_event_id limit 1;
   if ev is null then raise exception 'This match is closed'; end if;
   if (ev ->> 'commence')::timestamptz <= now()
