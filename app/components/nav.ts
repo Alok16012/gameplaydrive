@@ -17,6 +17,7 @@ export type Route =
   | { name: "nine" } // 9Wickets live exchange (iGaming SoftAPI, transfer wallet)
   | { name: "jiliplay"; uid: string; title: string; demo?: boolean; provider?: "jili" | "matka" } // one JILI game (demo false: coins only); provider matka: Bharat Matka
   | { name: "stockmarket" }
+  | { name: "abtable"; code: string } // Andar Bahar private table (invite code, up to 6 players)
   | { name: "cardtable"; game: GameId; table: string; buyIn: number; avoid?: string /* Switch table: not this one */ }
   | { name: "rummy"; table: string; buyIn: number; mode: RummyMode; deals?: number; cards?: 13 | 21; avoid?: string } // buyIn = point value (points) or entry fee; avoid = a table just left
   | { name: "board"; game: GameId; table: string; buyIn: number; players?: 2 | 4 } // Ludo: 2 or 4 players

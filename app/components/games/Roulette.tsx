@@ -111,7 +111,7 @@ const OUTSIDE = ["low", "even", "red", "black", "odd", "high", "d1", "d2", "d3",
 export function Roulette({ nav }: { nav: Nav }) {
   const game = gameById("roulette");
   const online = useLiveCount(Math.floor(game.online / 60));
-  const { total, player, showToast, applyBalance, holdWinnings } = useStore();
+  const { total, player, showToast, applyBalance, holdWinnings, refresh } = useStore();
   const [phase, setPhase] = useState<Phase>("betting");
   const [endsAt, setEndsAt] = useState(() => Date.now() + BET_SECS * 1000);
   const [now, setNow] = useState(() => Date.now());
@@ -218,17 +218,17 @@ export function Roulette({ nav }: { nav: Nav }) {
       };
       if (placed.length) {
         setLastBets(placed);
-        supabase().rpc("roulette_spin", { p_bets: placed.map((b) => ({ ...b, side: plain(b.side) })), p_round: String(round) }).then(({ data, error }) => {
-          if (error) {
-            showToast(errText(error));
-            setBets([]);
-            return go(Math.floor(Math.random() * 37), 0, 0, () => {});
-          }
-          const r = data as { number: number; payout: number; stake: number; balance: number };
+        // Whatever happens to the request — an error, no answer in time, an answer we can't read — the wheel still
+        // spins and the table moves on (it used to stay locked on "spinning"), the chips come off and the balance is
+        // read from the server, which may or may not have taken the bet.
+        const failed = (e: unknown) => { showToast(errText(e)); setBets([]); refresh(); go(Math.floor(Math.random() * 37), 0, 0, () => {}); };
+        Promise.resolve(supabase().rpc("roulette_spin", { p_bets: placed.map((b) => ({ ...b, side: plain(b.side) })), p_round: String(round) })).then(({ data, error }) => {
+          const r = data as { number: number; payout: number; stake: number; balance: number } | null;
+          if (error || !r || !Number.isInteger(r.number)) return failed(error ?? new Error("The spin could not be read — check your balance"));
           const release = holdWinnings(r.payout); // stake leaves now, winnings arrive when the ball stops
           applyBalance(r.balance);
           go(r.number, r.payout, r.stake, release);
-        });
+        }).catch(failed);
       } else go(wheelNumber(), 0, 0, () => {});
     } else if (phase === "result") {
       setBets([]);

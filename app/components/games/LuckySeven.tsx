@@ -65,7 +65,7 @@ function wins(id: string, c: Card | null): boolean {
 
 export function LuckySeven({ nav }: { nav: Nav }) {
   const game = gameById("lucky-7");
-  const { total, showToast, applyBalance, holdWinnings } = useStore();
+  const { total, showToast, applyBalance, holdWinnings, refresh } = useStore();
   const release = useRef<() => void>(() => {});
   const [phase, setPhase] = useState<Phase>("betting");
   const [endsAt, setEndsAt] = useState(() => Date.now() + BET_SECS * 1000);
@@ -100,22 +100,20 @@ export function LuckySeven({ nav }: { nav: Nav }) {
       if (placed.length) {
         setLastBets(placed);
         setEndsAt(Number.MAX_SAFE_INTEGER);
-        supabase()
-          .rpc("casino_round", { p_game: "lucky-7", p_bets: placed, p_round: String(roundNo) })
+        // Whatever happens to the request — an error, no answer in time, an answer we can't read — the round goes
+        // on (it used to sit on the deal for ever), the chips come off and the balance is read from the server.
+        const failed = (e: unknown) => { showToast(errText(e)); setBets([]); payout.current = 0; refresh(); setCard(randomCard()); setEndsAt(Date.now() + DEAL_MS); };
+        Promise.resolve(supabase().rpc("casino_round", { p_game: "lucky-7", p_bets: placed, p_round: String(roundNo) }))
           .then(({ data, error }) => {
-            if (error) {
-              showToast(errText(error));
-              setBets([]);
-              setCard(randomCard());
-            } else {
-              const r = data as { cards: { card: Card }; payout: number; balance: number };
-              payout.current = Number(r.payout);
-              release.current = holdWinnings(Number(r.payout)); // shown once the cards are out
-              applyBalance(r.balance);
-              setCard(r.cards.card);
-            }
+            const r = data as { cards: { card: Card }; payout: number; balance: number } | null;
+            if (error || !r?.cards?.card) return failed(error ?? new Error("The round could not be read — check your balance"));
+            payout.current = Number(r.payout);
+            release.current = holdWinnings(Number(r.payout)); // shown once the cards are out
+            applyBalance(r.balance);
+            setCard(r.cards.card);
             setEndsAt(Date.now() + DEAL_MS);
-          });
+          })
+          .catch(failed);
       } else {
         setCard(randomCard());
         setEndsAt(Date.now() + DEAL_MS);

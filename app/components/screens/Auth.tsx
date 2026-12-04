@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { loadMe, type Account } from "../../lib/hierarchy";
 import { playerEmail } from "../../lib/loginEmail";
-import { supabase } from "../../lib/supabase";
+import { errText, fetchT, supabase } from "../../lib/supabase";
 
 const INDIAN_STATES = [
   "Maharashtra",
@@ -132,7 +132,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function Login({ onDone }: { onDone: (player: Account) => void }) {
+export function Login({ onDone }: { onDone: (player: Account) => void | Promise<void> }) {
   const support = useSupport();
   const [mode, setMode] = useState<"login" | "register">("login");
 
@@ -169,41 +169,41 @@ export function Login({ onDone }: { onDone: (player: Account) => void }) {
     setErr("");
     setSuccessMsg("");
     const sb = supabase();
-    if (byUsername) {
-      // Username: the server finds the account and signs in (the mobile number behind it stays private).
-      const r = await fetch("/api/player-login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: phone, password: pw }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.access_token) {
-        setBusy(false);
-        return setErr(j.error ?? "Wrong username or password");
+    // Every way out of here re-enables the button: a request that fails or never answers used to leave it disabled
+    // for good (the username path had no catch at all), and a failure while entering the app showed nothing.
+    try {
+      if (byUsername) {
+        // Username: the server finds the account and signs in (the mobile number behind it stays private).
+        const r = await fetchT("/api/player-login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: phone, password: pw }) }, 20000);
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.access_token) return setErr(j.error ?? "Wrong username or password");
+        const { error } = await sb.auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token });
+        if (error) return setErr(errText(error));
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email: playerEmail(phone), password: pw });
+        if (error) {
+          return setErr(
+            /invalid/i.test(error.message)
+              ? "Wrong mobile number or password. Not registered yet? Switch to Register above."
+              : errText(error)
+          );
+        }
       }
-      const { error } = await sb.auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token });
-      if (error) {
-        setBusy(false);
-        return setErr(error.message);
+      const me = await loadMe();
+      if (!me || me.role !== "player") {
+        await sb.auth.signOut({ scope: "local" });
+        return setErr("This number is not registered as a player.");
       }
-    } else {
-      const { error } = await sb.auth.signInWithPassword({ email: playerEmail(phone), password: pw });
-      if (error) {
-        setBusy(false);
-        return setErr(
-          /invalid/i.test(error.message)
-            ? "Wrong mobile number or password. Not registered yet? Switch to Register above."
-            : error.message
-        );
+      if (me.status !== "Active") {
+        await sb.auth.signOut({ scope: "local" });
+        return setErr("This account is frozen. Contact support or your agent.");
       }
+      await onDone(me);
+    } catch (e) {
+      setErr(/abort|fetch|network/i.test(e instanceof Error ? e.message : "") ? "The network is slow — please try again" : e instanceof Error ? e.message : "Could not sign in. Please try again.");
+    } finally {
+      setBusy(false);
     }
-    const me = await loadMe();
-    setBusy(false);
-    if (!me || me.role !== "player") {
-      await sb.auth.signOut();
-      return setErr("This number is not registered as a player.");
-    }
-    if (me.status !== "Active") {
-      await sb.auth.signOut();
-      return setErr("This account is frozen. Contact support or your agent.");
-    }
-    onDone(me);
   };
 
   // Player self-registration submit
@@ -273,12 +273,13 @@ export function Login({ onDone }: { onDone: (player: Account) => void }) {
       }
 
       const me = await loadMe();
-      setBusy(false);
       if (!me || me.role !== "player") {
-        await sb.auth.signOut();
+        setBusy(false);
+        await sb.auth.signOut({ scope: "local" });
         return setErr("Registration complete, but failed to load player profile.");
       }
-      onDone(me);
+      await onDone(me);
+      setBusy(false);
     } catch (e) {
       setBusy(false);
       setErr(e instanceof Error ? e.message : "Network error. Please try again.");

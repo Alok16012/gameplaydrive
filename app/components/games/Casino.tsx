@@ -2,12 +2,12 @@
 
 import { sfx, useResultSound, useSoundOnRise } from "../../lib/sound";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { History, RotateCcw, Repeat, Undo2, Users } from "lucide-react";
+import { ChevronRight, History, RotateCcw, Repeat, Undo2, Users } from "lucide-react";
 import { useLiveCount } from "../../lib/liveCount";
 import { deck, gameById, inr, rankValue, randomCard, type Card, type GameId } from "../../lib/data";
 import { useStore } from "../../lib/store";
 import { errText, supabase } from "../../lib/supabase";
-import { Chip, Header, Money, PlayingCard } from "../ui";
+import { Chip, Header, Money, PlayingCard, Sheet } from "../ui";
 import type { Nav } from "../nav";
 
 // Timer-sync casino games (PRD §6.2): Dragon Tiger and Andar Bahar. Lucky 7 has its own board (LuckySeven.tsx). In production the round clock, deal and result all come from the
@@ -20,7 +20,7 @@ const DT_TIGER_DELAY_MS = 3000;
 /** The most a player may stake on one side (the header says so; the pools open above it). */
 const MAX_BET = 10000;
 
-const CHIPS: { v: number; c: string }[] = [
+export const CHIPS: { v: number; c: string }[] = [
   { v: 10, c: "#2563eb" },
   { v: 50, c: "#16a34a" },
   { v: 100, c: "#e11d48" },
@@ -48,9 +48,9 @@ const SIDES: Record<string, Side[]> = {
   ],
 };
 
-type Phase = "betting" | "dealing" | "result";
+export type Phase = "betting" | "dealing" | "result";
 
-interface Round {
+export interface Round {
   cards: Record<string, Card | Card[]>;
   winner: string;
 }
@@ -130,7 +130,31 @@ const SHORT: Record<string, string> = { dragon: "D", tiger: "T", tie: "=", andar
 export function Casino({ nav, gameId }: { nav: Nav; gameId: GameId }) {
   const game = gameById(gameId);
   const sides = SIDES[gameId];
-  const { total, showToast, applyBalance, holdWinnings } = useStore();
+  const { total, showToast, applyBalance, holdWinnings, refresh } = useStore();
+  // Andar Bahar private table: open one (and get its invite code) or join a friend's with their code.
+  const [priv, setPriv] = useState(false);
+  const [joinCode, setJoinCode] = useState("");
+  const [privBusy, setPrivBusy] = useState(false);
+  const openPrivate = async () => {
+    if (privBusy) return;
+    setPrivBusy(true);
+    try {
+      const { data, error } = await supabase().rpc("ab_create_private");
+      if (error) return showToast(errText(error));
+      const code = (data as { code?: string } | null)?.code;
+      if (!code) return showToast("The table could not be opened — please try again");
+      setPriv(false);
+      nav.push({ name: "abtable", code });
+    } finally {
+      setPrivBusy(false);
+    }
+  };
+  const joinPrivate = () => {
+    const code = joinCode.trim().toUpperCase();
+    if (code.length !== 6) return showToast("Enter the 6-letter table code");
+    setPriv(false);
+    nav.push({ name: "abtable", code });
+  };
   const release = useRef<() => void>(() => {});
   const payout = useRef(0); // this round's payout, as settled by the server
   const [phase, setPhase] = useState<Phase>("betting");
@@ -197,25 +221,21 @@ export function Casino({ nav, gameId }: { nav: Nav; gameId: GameId }) {
         // With bets on the table, the server deals, decides and settles the round.
         setLastBets(placed);
         setEndsAt(Number.MAX_SAFE_INTEGER);
-        supabase()
-          .rpc("casino_round", { p_game: gameId, p_bets: placed, p_round: String(roundNo) })
+        // Whatever happens to the request — an error, no answer in time, an answer we can't read — the round goes
+        // on (it used to sit on "Dealing…" for ever), the chips come off and the balance is read from the server,
+        // which may or may not have taken the bet.
+        const show = (next: Round) => { setRound(next); setDealtAt(Date.now()); setEndsAt(Date.now() + dealMs(next)); };
+        const failed = (e: unknown) => { showToast(errText(e)); setBets([]); payout.current = 0; refresh(); show(playRound(gameId)); };
+        Promise.resolve(supabase().rpc("casino_round", { p_game: gameId, p_bets: placed, p_round: String(roundNo) }))
           .then(({ data, error }) => {
-            let next: Round;
-            if (error) {
-              showToast(errText(error));
-              setBets([]);
-              next = playRound(gameId);
-            } else {
-              const r = data as { cards: Round["cards"]; winner: string; payout: number; balance: number };
-              payout.current = r.payout;
-              release.current = holdWinnings(Number(r.payout)); // shown once the cards are out
-              applyBalance(r.balance);
-              next = { cards: r.cards, winner: r.winner };
-            }
-            setRound(next);
-            setDealtAt(Date.now());
-            setEndsAt(Date.now() + dealMs(next));
-          });
+            const r = data as { cards: Round["cards"]; winner: string; payout: number; balance: number } | null;
+            if (error || !r?.cards || !r.winner) return failed(error ?? new Error("The round could not be read — check your balance"));
+            payout.current = r.payout;
+            release.current = holdWinnings(Number(r.payout)); // shown once the cards are out
+            applyBalance(r.balance);
+            show({ cards: r.cards, winner: r.winner });
+          })
+          .catch(failed);
       } else {
         const next = playRound(gameId); // nothing staked: a display-only round
         setRound(next);
@@ -279,6 +299,16 @@ export function Casino({ nav, gameId }: { nav: Nav; gameId: GameId }) {
       />
 
       <div className="px-4">
+        {gameId === "andar-bahar" && (
+          <button onClick={() => setPriv(true)} className="w-full mb-3 card px-3 py-2.5 flex items-center gap-3 text-left active:scale-[.99] transition-transform">
+            <span className="w-9 h-9 rounded-full grid place-items-center bg-neon-400/15 text-neon-400 shrink-0"><Users size={18} /></span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-semibold">Private Table</span>
+              <span className="block text-[11px] text-white/50">Play with up to 6 friends on one table</span>
+            </span>
+            <ChevronRight size={18} className="text-white/50" />
+          </button>
+        )}
         {/* History (last 20 rounds) */}
         <div className="flex items-center gap-2">
           <History size={14} className="text-white/40 shrink-0" />
@@ -457,6 +487,16 @@ export function Casino({ nav, gameId }: { nav: Nav; gameId: GameId }) {
           </div>
         )}
       </div>
+      <Sheet open={priv} onClose={() => setPriv(false)} title="Private Table">
+        <div className="text-sm text-[var(--ink-soft)]">Open a table and share its code. Up to 6 players sit together; the dealer deals one hand for everyone and each of you bets Andar or Bahar.</div>
+        <button onClick={openPrivate} disabled={privBusy} className="btn-green w-full py-3.5 rounded-2xl mt-4 flex items-center justify-center gap-2 disabled:opacity-60"><Users size={18} /> {privBusy ? "Opening…" : "Create a table"}</button>
+        <div className="flex items-center gap-3 my-4 text-[11px] text-white/40"><span className="flex-1 h-px bg-white/10" />or join with a code<span className="flex-1 h-px bg-white/10" /></div>
+        <div className="flex gap-2">
+          <input value={joinCode} onChange={(e) => setJoinCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toUpperCase())} placeholder="ABC123" inputMode="text" autoCapitalize="characters"
+            className="flex-1 min-w-0 card px-4 py-3 outline-none bg-transparent text-center font-bold tracking-[0.3em]" />
+          <button onClick={joinPrivate} className="btn-ghost rounded-2xl px-5 text-sm font-semibold">Join</button>
+        </div>
+      </Sheet>
     </div>
   );
 }
@@ -486,7 +526,7 @@ function Slot({ label, card, win, delayMs = 0 }: { label: string; card?: Card; w
   );
 }
 
-function AndarBaharTable({ round, phase }: { round: Round | null; phase: Phase }) {
+export function AndarBaharTable({ round, phase }: { round: Round | null; phase: Phase }) {
   const joker = round?.cards.joker as Card | undefined;
   const andar = (round?.cards.andar as Card[] | undefined) ?? [];
   const bahar = (round?.cards.bahar as Card[] | undefined) ?? [];

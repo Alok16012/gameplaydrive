@@ -23,6 +23,7 @@ import { useVisibleGames } from "../lib/gameConfig";
 import { AddCash, Transactions, WalletScreen } from "./screens/WalletScreens";
 import { GameHistory, Help, More, ResponsibleGaming, Settings } from "./screens/Account";
 import { Casino } from "./games/Casino";
+import { AndarBaharPrivate } from "./games/AndarBaharPrivate";
 import { LuckySeven } from "./games/LuckySeven";
 import { CardTable } from "./games/CardTable";
 import { TeenPattiClassic } from "./games/TeenPattiClassic";
@@ -40,7 +41,7 @@ import { Cricket } from "./games/Cricket";
 import { ForceChangePasswordModal } from "./ChangePasswordModal";
 
 // Screens that show a Home icon next to Back: every game and game lobby.
-const GAME_ROUTES = new Set<Route["name"]>(["lobby", "casino", "cricket", "aviator", "roulette", "blackjack", "plinko", "stockmarket", "cardtable", "rummy", "board", "jili", "jiliplay", "nine"]);
+const GAME_ROUTES = new Set<Route["name"]>(["lobby", "casino", "cricket", "aviator", "roulette", "blackjack", "plinko", "stockmarket", "cardtable", "rummy", "board", "jili", "jiliplay", "nine", "abtable"]);
 
 const TAB_OF: Partial<Record<Route["name"], Tab>> = { home: "home", games: "games", wallet: "wallet", more: "more" };
 // On tablet/desktop these screens spread across the window; every other menu screen sits in a readable column.
@@ -88,6 +89,7 @@ function Shell() {
     if (route.name === "rummy") markActive(route, `${route.cards === 21 ? "21 Card Rummy" : "Rummy"} • Table #${route.table}`, REJOIN_MS.rummy);
     else if (route.name === "cardtable" && route.game === "teen-patti") markActive(route, `Teen Patti • Boot 🪙 ${route.buyIn}`, REJOIN_MS.teenPatti);
     else if (route.name === "cardtable" && route.game === "poker") markActive(route, `Poker • Boot 🪙 ${route.buyIn}`, REJOIN_MS.poker);
+    else if (route.name === "abtable") markActive(route, `Andar Bahar • Private ${route.code}`, REJOIN_MS.teenPatti);
     // While the table is open the rejoin window keeps resetting; it starts counting once you leave the screen.
     const t = setInterval(() => touchActive(route), 5000);
     return () => { touchActive(route); clearInterval(t); };
@@ -178,6 +180,7 @@ function Shell() {
     case "nine": screen = <NineWickets nav={nav} />; break;
     case "jiliplay": screen = <JiliGame key={route.uid} nav={nav} uid={route.uid} title={route.title} demo={route.demo !== false} provider={route.provider ?? "jili"} />; break;
     case "stockmarket": screen = <StockMarket nav={nav} />; break;
+    case "abtable": screen = <AndarBaharPrivate key={route.code} nav={nav} code={route.code} />; break;
     case "casino": screen = route.game === "lucky-7" ? <LuckySeven nav={nav} /> : <Casino key={route.game} nav={nav} gameId={route.game} />; break;
     case "cardtable": screen = route.game === "teen-patti"
       ? <TeenPattiAuto key={route.table + route.buyIn} nav={nav} buyIn={route.buyIn} code={route.table.startsWith("P-") ? route.table.slice(2) : undefined} avoid={route.avoid} />
