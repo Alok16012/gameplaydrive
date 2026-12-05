@@ -180,15 +180,28 @@ export async function jiliLaunch(userId: string, uid: string, p: Provider = "jil
     language: "en",
   };
   const proxy = process.env.SOFTAPI_PROXY_URL ?? "https://srv2101978.hstgr.cloud/softapi";
-  const r = await fetch(proxy, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-proxy-key": process.env.SOFTAPI_PROXY_KEY ?? "" },
-    body: JSON.stringify({ token: TOKEN(p), payload: softEncrypt(payload, secret(p)) }),
-    cache: "no-store",
-  });
-  const j = (await r.json().catch(() => null)) as { code?: number; msg?: string; data?: { url?: string } } | null;
+  // The game's own server can be down on the provider's side ("Game provider is temporarily unavailable" in the
+  // SoftAPI launch log): then SoftAPI doesn't answer and the proxy gives up after 30 s with a 502. Don't keep the
+  // player on a spinner that long — the browser gives up at 25 s and blames the connection. Give it 15 s, and say
+  // what it is. A launch only tells SoftAPI the balance; no coins have moved.
+  const down = `${PROVIDER_NAME[p]} is not answering right now — its game server is down on the provider's side. No coins were taken. Please try again later.`;
+  let r: Response;
+  try {
+    r = await fetch(proxy, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-proxy-key": process.env.SOFTAPI_PROXY_KEY ?? "" },
+      body: JSON.stringify({ token: TOKEN(p), payload: softEncrypt(payload, secret(p)) }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (e) {
+    console.warn(`${p} launch got no answer:`, e instanceof Error ? e.message : e);
+    throw new Error(down);
+  }
+  const j = (await r.json().catch(() => null)) as { code?: number; msg?: string; error?: string; data?: { url?: string } } | null;
   if (j?.code !== 0 || !j.data?.url) {
-    console.warn(`${p} launch failed:`, r.status, j?.code, j?.msg);
+    console.warn(`${p} launch failed:`, r.status, j?.code, j?.msg ?? j?.error);
+    if (r.status >= 502 || /temporarily unavailable|upstream/i.test(`${j?.msg ?? ""} ${j?.error ?? ""}`)) throw new Error(down);
     throw new Error(j?.code === 1 ? `${PROVIDER_NAME[p]} is resting for a moment — please try again later` : j?.msg || "The game could not be opened");
   }
   return { url: j.data.url, balance, coins, balanceVnd };
