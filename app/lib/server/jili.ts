@@ -23,8 +23,15 @@ export type Provider = "jili" | "matka" | "9w";
 export const PROVIDER_NAME: Record<Provider, string> = { jili: "JILI", matka: "Bharat Matka", "9w": "9Wickets" };
 /** Bharat Matka is one game on its account (brand 202). */
 export const MATKA_UID = "1001325";
+// On 2026-12-01 SoftAPI merged the three accounts into the JILI one ("Merged accounts 886 and 887 into 872"): 9Wickets
+// and Bharat Matka now exist only there, its GGR wallet pays for all three, and the old Matka / 9Wickets tokens
+// answer "Game not available" with an empty wallet (which showed as "9Wickets is resting"). So every provider uses
+// the main account's token and secret. SOFTAPI_SPLIT_ACCOUNTS=1 goes back to one account per provider.
+const SPLIT = () => process.env.SOFTAPI_SPLIT_ACCOUNTS === "1";
+const ownToken = (p: Provider) => (p === "matka" ? process.env.MATKA_TOKEN : p === "9w" ? process.env.NINE_TOKEN : process.env.SOFTAPI_TOKEN);
+const ownSecret = (p: Provider) => (p === "matka" ? process.env.MATKA_SECRET : p === "9w" ? process.env.NINE_SECRET : process.env.JILI_SECRET);
 const TOKEN = (p: Provider = "jili") => {
-  const t = p === "matka" ? process.env.MATKA_TOKEN : p === "9w" ? process.env.NINE_TOKEN : process.env.SOFTAPI_TOKEN;
+  const t = SPLIT() ? ownToken(p) : process.env.SOFTAPI_TOKEN;
   if (!t) throw new Error(`${PROVIDER_NAME[p]} is not set up on this server`);
   return t;
 };
@@ -90,7 +97,7 @@ export async function jiliDemoUrl(uid: string): Promise<string> {
 const MEMBER_OFFSET = 400000;
 
 const secret = (p: Provider = "jili") => {
-  const s = (p === "matka" ? process.env.MATKA_SECRET : p === "9w" ? process.env.NINE_SECRET : process.env.JILI_SECRET) ?? "";
+  const s = (SPLIT() ? ownSecret(p) : process.env.JILI_SECRET) ?? "";
   if (s.length !== 32) throw new Error(`${PROVIDER_NAME[p]} with coins is not set up yet`);
   return s;
 };
@@ -111,7 +118,7 @@ const RATE = (p: Provider) => (p === "jili" && CURRENCY("jili") === "VND" ? COIN
 
 /** Is real-coin JILI configured on this server? */
 export const jiliRealReady = (p: Provider = "jili") =>
-  ((p === "matka" ? process.env.MATKA_SECRET : p === "9w" ? process.env.NINE_SECRET : process.env.JILI_SECRET) ?? "").length === 32 && !!(p === "matka" ? process.env.MATKA_TOKEN : p === "9w" ? process.env.NINE_TOKEN : process.env.SOFTAPI_TOKEN)
+  ((SPLIT() ? ownSecret(p) : process.env.JILI_SECRET) ?? "").length === 32 && !!(SPLIT() ? ownToken(p) : process.env.SOFTAPI_TOKEN)
   && !!process.env.SOFTAPI_PROXY_KEY && !!process.env.JILI_CALLBACK_KEY;
 
 /** Most coins a launch may carry: SoftAPI wants GGR credit against the launch balance.
@@ -203,7 +210,14 @@ export async function jiliCallback(body: Record<string, unknown>, p: Provider = 
   try {
     n = (enc ? softDecrypt(body.payload as string, secret(p)) : body) as Record<string, unknown>;
   } catch {
-    throw new CallbackRefused("notice could not be decrypted");
+    // A round started on a provider's old account (before the merge) is still signed with that account's secret.
+    const old = ownSecret(p) ?? "";
+    try {
+      if (old.length !== 32 || old === secret(p)) throw new Error("no other secret");
+      n = softDecrypt(body.payload as string, old) as Record<string, unknown>;
+    } catch {
+      throw new CallbackRefused("notice could not be decrypted");
+    }
   }
   // 9Wickets sends session events (session_start / transfer / session_end), never bets: nothing to settle here —
   // coins move at launch and cash out (nineLaunch / nineCashout).
