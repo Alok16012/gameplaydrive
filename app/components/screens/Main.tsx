@@ -402,14 +402,19 @@ export function Lobby({ nav, gameId }: { nav: Nav; gameId: GameId }) {
             ))}
           </div>
         )}
-        <div className="flex gap-2 overflow-x-auto no-scrollbar">
-          {(["All", "Low", "Mid", "High"] as const).map((s) => (
-            <button key={s} onClick={() => setStake(s)} className={`pill px-3.5 py-1.5 text-xs font-medium whitespace-nowrap ${stake === s ? "btn-green" : "bg-white/5 text-white/80"}`}>
-              {s === "All" ? "All Tables" : `${s} Stakes`}
-            </button>
-          ))}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar">
+            {(["All", "Low", "Mid", "High"] as const).map((s) => (
+              <button key={s} onClick={() => setStake(s)} className={`pill px-3.5 py-1.5 text-xs font-medium whitespace-nowrap ${stake === s ? "btn-green" : "bg-white/5 text-white/80"}`}>
+                {s === "All" ? "All Tables" : `${s} Stakes`}
+              </button>
+            ))}
+          </div>
+          <button onClick={() => setPriv(true)} className="hidden lg:inline-flex btn-green pill px-4 py-2 text-xs font-semibold items-center gap-1.5 shrink-0">
+            <Users size={15} /> Private Table
+          </button>
         </div>
-        <div className="mt-4 card divide-y divide-white/5">
+        <div className="mt-4 card divide-y divide-white/5 lg:bg-transparent lg:border-0 lg:shadow-none lg:divide-y-0 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-3.5">
           {tables.map((t, i) => {
             const real = counts[countKey(t.buyIn, t.deals)] ?? 0;
             // Realistic player distribution across stakes (4-6 on low stakes, 2-3 on high stakes)
@@ -417,23 +422,23 @@ export function Lobby({ nav, gameId }: { nav: Nav; gameId: GameId }) {
             const tableSeated = real > 0 ? real : simTableSeated;
             const full = false;
             return (
-              <div key={t.id} className="flex items-center gap-3 p-3.5">
+              <div key={t.id} className="flex items-center gap-3 p-3.5 lg:card lg:p-4 lg:hover:bg-white/[0.06] transition">
                 <Avatar size={36} emoji={["👨🏽", "🧔🏾", "👩🏻", "👨🏻‍🦱", "👩🏽‍🦱", "🧑🏼", "👨🏽"][i % 7]} />
-                <div className="flex-1">
-                  <div className="text-sm font-medium">
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm lg:text-[15px] font-medium truncate">
                     {rummy ? (mode === "points" ? `${inr(t.buyIn)} per point` : `${inr(t.buyIn)} entry`) : online ? `Boot ${inr(t.buyIn)}` : `Table ${t.id}`}
                     {rummy && <span className="text-white/50 font-normal"> • {mode === "deals" ? `Best of ${t.deals}` : RUMMY_MODES[mode].short}</span>}
                   </div>
-                  <div className="text-[11px] text-[var(--ink-soft)]">
+                  <div className="text-[11px] lg:text-xs text-[var(--ink-soft)] truncate">
                     {online
                       ? <>{tableSeated > 0 ? <span className="text-neon-400">{tableSeated} playing now</span> : "Be the first"}{rummy && mode === "points" ? ` • buy-in ${inr(t.buyIn * maxPts)}` : ""}</>
                       : <>{t.seated}/{t.seats} Players • {inr(t.buyIn)} Entry</>}
                   </div>
                 </div>
                 {isActiveRow(t.id, t.buyIn, t.deals) && active ? (
-                  <button onClick={() => nav.push(active.route)} className="pill px-4 py-2 text-xs font-bold bg-gradient-to-b from-amber-300 to-amber-500 text-slate-900 animate-pulse">Rejoin</button>
+                  <button onClick={() => nav.push(active.route)} className="pill px-4 py-2 text-xs font-bold bg-gradient-to-b from-amber-300 to-amber-500 text-slate-900 animate-pulse shrink-0">Rejoin</button>
                 ) : (
-                  <button disabled={full} onClick={() => join(online ? `S-${t.buyIn}` : t.id, t.buyIn, t.deals)} className={`pill px-5 py-2 text-xs ${full ? "bg-white/10 text-white/60" : "btn-green"}`}>
+                  <button disabled={full} onClick={() => join(online ? `S-${t.buyIn}` : t.id, t.buyIn, t.deals)} className={`pill px-5 py-2 text-xs shrink-0 ${full ? "bg-white/10 text-white/60" : "btn-green"}`}>
                     {full ? "Full" : online ? "Play" : "Join"}
                   </button>
                 )}
@@ -441,11 +446,11 @@ export function Lobby({ nav, gameId }: { nav: Nav; gameId: GameId }) {
             );
           })}
         </div>
-        <div className="mt-3 text-[11px] text-white/40 text-center">
+        <div className="mt-4 text-[11px] lg:text-xs text-white/40 text-center">
           {online ? "Real players at the same stake sit together. Cards are dealt by the server." : null}
         </div>
       </div>
-      <div className="fixed bottom-0 left-1/2 lg:left-[calc(50%+120px)] -translate-x-1/2 w-full max-w-[430px] md:max-w-[760px] p-4 bg-gradient-to-t from-[#080c26] via-[#080c26] to-transparent">
+      <div className="lg:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] md:max-w-[760px] p-4 bg-gradient-to-t from-[#080c26] via-[#080c26] to-transparent">
         <button onClick={() => setPriv(true)} className="btn-green w-full py-3.5 rounded-2xl flex items-center justify-center gap-2"><Users size={18} /> Private Table</button>
       </div>
       <Sheet open={priv} onClose={() => setPriv(false)} title="Private Table">

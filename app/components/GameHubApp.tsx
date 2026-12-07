@@ -46,7 +46,7 @@ const GAME_ROUTES = new Set<Route["name"]>(["lobby", "casino", "cricket", "aviat
 const TAB_OF: Partial<Record<Route["name"], Tab>> = { home: "home", games: "games", wallet: "wallet", more: "more" };
 // On tablet/desktop these screens spread across the window; every other menu screen sits in a readable column.
 // Game screens (GAME_ROUTES except the lobby) keep the phone column they were designed for.
-const FULL_WIDTH = new Set<Route["name"]>(["home", "games"]);
+const FULL_WIDTH = new Set<Route["name"]>(["home", "games", "lobby"]);
 const isWide = (name: Route["name"]) => !GAME_ROUTES.has(name) || name === "lobby";
 
 function Shell() {
