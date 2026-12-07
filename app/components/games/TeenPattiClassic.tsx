@@ -88,9 +88,10 @@ function Btn({ opt, label, amount, className, onClick, busy, pending, onBlocked 
         if (opt.ok) onClick();
         else if (opt.reason) onBlocked(opt.reason);
       }}
-      className={`rounded-lg px-3.5 py-1.5 text-[12px] font-bold border leading-tight transition-transform active:scale-95 duration-75 select-none ${className} ${opt.ok ? "cursor-pointer" : "opacity-40 cursor-not-allowed"} ${pending ? "ring-2 ring-white/80 animate-pulse" : ""}`}
+      className={`h-11 w-full rounded-xl px-2 py-1 text-[11px] sm:text-xs font-bold border leading-tight flex flex-col items-center justify-center transition-all active:scale-95 duration-100 select-none ${className} ${opt.ok ? "cursor-pointer shadow-md" : "opacity-40 cursor-not-allowed"} ${pending ? "ring-2 ring-white/80 animate-pulse" : ""}`}
     >
-      {pending ? "…" : label}{amount !== undefined && !pending && <><br /><span className="text-[13px]">{inr(amount)}</span></>}
+      <span className="truncate max-w-full">{pending ? "…" : label}</span>
+      {amount !== undefined && !pending && <span className="text-[11px] sm:text-xs font-semibold tabular-nums opacity-95">{inr(amount)}</span>}
     </button>
   );
 }
@@ -392,7 +393,7 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
               }}
             >
               <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-600 via-yellow-400 to-amber-200 border border-yellow-200 shadow-[0_0_10px_rgba(251,191,36,0.9)] flex items-center justify-center font-bold text-[10px] text-amber-950">
-                🪙
+                ₹
               </div>
             </div>
           ))}
@@ -421,14 +422,22 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
               </div>
             ) : (
               <>
-                <div className="pill bg-black/55 px-4 py-1 text-[15px] text-gold-300 font-bold">Pot {inr(v!.pot + (pending?.amount ?? 0))}</div>
-                <div className="text-[11px] text-white/60 mt-1">Stake {inr(v!.baseStake)}{v!.rules.potCap ? ` • Pot limit ${inr(v!.rules.potCap)}` : ""}</div>
+                <div className="pill bg-black/65 border border-amber-400/35 px-5 py-1.5 text-[15px] sm:text-[17px] text-gold-300 font-bold shadow-lg tabular-nums">
+                  Pot {inr(v!.pot + (pending?.amount ?? 0))}
+                </div>
+                <div className="text-[11px] sm:text-xs text-white/75 mt-1 tabular-nums">
+                  Stake {inr(v!.baseStake)}{v!.rules.potCap ? ` • Pot limit ${inr(v!.rules.potCap)}` : ""}
+                </div>
                 {v!.pending ? (
-                  <div className="text-[12px] text-fuchsia-300 mt-1">
+                  <div className="text-[12px] text-fuchsia-300 mt-1.5 bg-fuchsia-950/60 border border-fuchsia-400/30 rounded-full px-3 py-0.5">
                     {v!.pending.requesterId === myId ? "You" : seats.find((s) => s.playerId === v!.pending!.requesterId)?.name} asked {v!.pending.targetId === myId ? "you" : seats.find((s) => s.playerId === v!.pending!.targetId)?.name} for a side show • {Math.ceil(secsTo(v!.pending.deadline))}s
                   </div>
                 ) : v!.turnId && (
-                  <div className={`text-[13px] mt-1 ${v!.turnId === myId ? "text-neon-400 font-bold" : "text-white/75"}`}>
+                  <div className={`text-[12px] sm:text-[13px] mt-1.5 rounded-full px-3 py-0.5 border tabular-nums ${
+                    v!.turnId === myId
+                      ? "bg-neon-500/20 border-neon-400/40 text-neon-300 font-bold"
+                      : "bg-black/45 border-white/10 text-white/80"
+                  }`}>
                     {pending ? "Sending…" : <>{v!.turnId === myId ? "Your turn" : `${seats.find((s) => s.playerId === v!.turnId)?.name ?? "…"}'s turn`} • {Math.ceil(secsTo(v!.turnDeadline))}s</>}
                   </div>
                 )}
@@ -444,26 +453,26 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
             const won = !!settled && settled.winners.some((w) => w.playerId === s.playerId);
             const tagText = p ? lastAction(s.playerId) : null;
             return (
-              <div key={s.playerId} className={`absolute flex items-center gap-1.5 z-10 ${box.reverse ? "flex-row-reverse" : ""} ${won ? "drop-shadow-[0_0_14px_rgba(253,224,71,.8)]" : ""}`} style={box.style}>
+              <div key={s.playerId} className={`absolute flex items-center gap-2 z-10 transition-all duration-300 ${box.reverse ? "flex-row-reverse" : ""} ${won ? "drop-shadow-[0_0_14px_rgba(253,224,71,.8)]" : ""}`} style={box.style}>
                 <div className="flex flex-col items-center">
-                  <TimerAvatar emoji={s.emoji} size={42} active={turn} left={turn ? secsTo(v!.turnDeadline) : 0} dim={!p || p.status === "PACKED" || s.away} total={turnSecs} dealer={p?.isDealer} />
-                  <div className="mt-0.5 px-2 py-0.5 rounded-md bg-black/60 text-center max-w-[96px]">
-                    <div className="text-[11px] font-medium leading-tight truncate">{s.name}{s.bot && <BotTag />}</div>
-                    <div className="text-[11px] text-gold-300 leading-tight">{s.bot ? inr(s.bal ?? 0) : p ? `In pot ${inr(p.contributed)}` : s.away ? "Away" : "Waiting"}</div>
+                  <TimerAvatar emoji={s.emoji} size={44} active={turn} left={turn ? secsTo(v!.turnDeadline) : 0} dim={!p || p.status === "PACKED" || s.away} total={turnSecs} dealer={p?.isDealer} />
+                  <div className={`mt-1 px-2.5 py-0.5 rounded-lg bg-black/70 border text-center max-w-[104px] transition-colors ${turn ? "border-neon-400/60 shadow-[0_0_10px_rgba(74,222,128,0.25)]" : "border-white/10"}`}>
+                    <div className="text-[11px] font-semibold leading-tight truncate">{s.name}{s.bot && <BotTag />}</div>
+                    <div className="text-[11px] text-gold-300 font-medium leading-tight tabular-nums">{s.bot ? inr(s.bal ?? 0) : p ? `In pot ${inr(p.contributed)}` : s.away ? "Away" : "Waiting"}</div>
                   </div>
                 </div>
                 <div className="flex flex-col items-center">
                   {p && (
-                    <div className="flex -space-x-4">
-                      {(p.cards ?? [0, 1, 2]).map((c, j) => <PlayingCard key={j} card={typeof c === "number" ? undefined : ui(c)} faceDown={!p.cards} size="sm" className={p.status === "PACKED" ? "opacity-40" : ""} />)}
+                    <div className="flex -space-x-3.5 transition-opacity duration-300">
+                      {(p.cards ?? [0, 1, 2]).map((c, j) => <PlayingCard key={j} card={typeof c === "number" ? undefined : ui(c)} faceDown={!p.cards} size="sm" className={`transition-all duration-300 ${p.status === "PACKED" ? "opacity-40" : ""}`} />)}
                     </div>
                   )}
                   {p?.handName ? (
-                    <div className="mt-1 text-[10px] pill px-1.5 py-0.5 bg-gold-300/20 text-gold-200 whitespace-nowrap">{p.handName}</div>
+                    <div className="mt-1 text-[10px] pill px-2 py-0.5 bg-gold-300/20 border border-gold-300/30 text-gold-200 whitespace-nowrap font-semibold">{p.handName}</div>
                   ) : tagText ? (
-                    <div className={`mt-1 text-[10px] pill px-1.5 py-0.5 whitespace-nowrap ${p?.status === "PACKED" ? "bg-rose-500/30 text-rose-200" : "bg-black/50"}`}>{tagText}</div>
+                    <div className={`mt-1 text-[10px] pill px-2 py-0.5 whitespace-nowrap border ${p?.status === "PACKED" ? "bg-rose-500/25 border-rose-400/30 text-rose-200" : "bg-black/60 border-white/10 text-white/90"}`}>{tagText}</div>
                   ) : p && liveHand ? (
-                    <div className="mt-1 text-[10px] text-white/70">{p.seen ? "Seen" : `Blind ${p.blinds}/${v!.blindLimit}`}</div>
+                    <div className="mt-1 text-[10px] text-white/75 bg-black/40 rounded-full px-2 py-0.5">{p.seen ? "Seen" : `Blind ${p.blinds}/${v!.blindLimit}`}</div>
                   ) : null}
                 </div>
               </div>
@@ -471,27 +480,27 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
           })}
 
           {/* You */}
-          <div className="absolute left-1/2 bottom-1 -translate-x-1/2 flex items-end gap-3 z-20">
+          <div className="absolute left-1/2 bottom-1.5 -translate-x-1/2 flex items-end gap-3.5 z-20">
             <div className="flex flex-col items-center mb-1">
-              <TimerAvatar emoji={seats.find((s) => s.playerId === myId)?.emoji} size={50} active={!!liveHand && v!.turnId === myId} left={liveHand && v!.turnId === myId ? secsTo(v!.turnDeadline) : 0} dim={meInHand?.status === "PACKED"} total={turnSecs} dealer={meInHand?.isDealer} />
-              <div className="mt-0.5 px-2 py-0.5 rounded-md bg-black/65 text-center">
-                <div className="text-[11px] font-medium leading-tight">
-                  You{meInHand && liveHand && (meInHand.status === "PACKED" ? <span className="text-rose-300"> • Packed</span> : <span className="text-white/60"> • {meInHand.seen ? "Seen" : `Blind ${meInHand.blinds}/${v!.blindLimit}`}</span>)}
+              <TimerAvatar emoji={seats.find((s) => s.playerId === myId)?.emoji} size={52} active={!!liveHand && v!.turnId === myId} left={liveHand && v!.turnId === myId ? secsTo(v!.turnDeadline) : 0} dim={meInHand?.status === "PACKED"} total={turnSecs} dealer={meInHand?.isDealer} />
+              <div className={`mt-1 px-2.5 py-0.5 rounded-lg bg-black/75 border text-center ${liveHand && v!.turnId === myId ? "border-neon-400/60" : "border-white/10"}`}>
+                <div className="text-[11px] font-semibold leading-tight">
+                  You{meInHand && liveHand && (meInHand.status === "PACKED" ? <span className="text-rose-300"> • Packed</span> : <span className="text-white/70"> • {meInHand.seen ? "Seen" : `Blind ${meInHand.blinds}/${v!.blindLimit}`}</span>)}
                 </div>
-                <div className="text-[11px] text-gold-300 leading-tight">{inr(total)}</div>
+                <div className="text-[11px] text-gold-300 font-semibold leading-tight tabular-nums">{inr(total)}</div>
               </div>
             </div>
             {resp && !me?.inHand && tbl!.handNo > 0 && liveHand ? (
-              <div className="mb-6 text-[13px] text-white/75 bg-black/50 rounded-lg px-3 py-2">You&apos;ll be dealt in from the next hand</div>
+              <div className="mb-6 text-[13px] text-white/80 bg-black/60 border border-white/10 rounded-lg px-3 py-2">You&apos;ll be dealt in from the next hand</div>
             ) : resp && !liveHand && resp.balance < tbl!.boot ? (
-              <div className="mb-3 text-center bg-black/50 rounded-lg px-3 py-2">
+              <div className="mb-3 text-center bg-black/60 border border-white/10 rounded-lg px-3 py-2">
                 <div className="text-[12px] text-white/75">You need {inr(tbl!.boot)} for the boot</div>
                 <button onClick={() => nav.push({ name: "addcash" })} className="btn-green pill px-5 py-1.5 mt-1.5 text-[12px]">Get Coins</button>
               </div>
             ) : meInHand ? (
               <div className="flex flex-col items-center">
                 <div
-                  className={`flex -space-x-3 select-none ${me?.canSee?.ok ? "cursor-pointer active:scale-95 transition-transform" : ""}`}
+                  className={`flex -space-x-2.5 select-none transition-transform duration-300 ${me?.canSee?.ok ? "cursor-pointer active:scale-95" : ""}`}
                   onClick={() => {
                     if (me?.canSee?.ok) {
                       sfx.click();
@@ -501,10 +510,10 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
                   title={me?.canSee?.ok ? "Tap cards to see" : undefined}
                 >
                   {(myCards ?? [undefined, undefined, undefined]).map((c, i) => (
-                    <PlayingCard key={i} card={c ? ui(c) : undefined} faceDown={!c} size="lg" className={`w-[58px]! h-[81px]! text-base! ${c ? "flip" : ""} ${meInHand.status === "PACKED" ? "opacity-50" : ""}`} style={{ transform: `rotate(${(i - 1) * 7}deg) translateY(${Math.abs(i - 1) * 5}px)` }} />
+                    <PlayingCard key={i} card={c ? ui(c) : undefined} faceDown={!c} size="lg" className={`w-[60px]! h-[84px]! sm:w-[66px]! sm:h-[92px]! text-base! transition-all duration-300 ${c ? "flip" : ""} ${meInHand.status === "PACKED" ? "opacity-50" : ""}`} style={{ transform: `rotate(${(i - 1) * 7}deg) translateY(${Math.abs(i - 1) * 5}px)` }} />
                   ))}
                 </div>
-                <div className="mt-1 text-[12px] text-white/85 bg-black/45 rounded px-2">
+                <div className="mt-1.5 text-[11px] sm:text-[12px] text-white/90 bg-black/60 border border-white/10 rounded-full px-3 py-0.5">
                   {me?.handName ? <>Your hand: <b className="text-gold-300">{me.handName}</b></> : meInHand.status === "PACKED" ? "Packed without looking" : meInHand.blinds < v!.minBlind ? `Play ${v!.minBlind} blind chaal, then tap See` : `Blind ${meInHand.blinds}/${v!.blindLimit} — tap See anytime`}
                 </div>
               </div>
@@ -530,30 +539,28 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
           )}
         </div>
 
-        {/* Action bar */}
-        <div className="h-14 shrink-0 flex items-center gap-2 px-3 bg-black/45 border-t border-white/10">
+        {/* Action bar — equal-sized 6-button grid */}
+        <div className="h-16 shrink-0 flex items-center px-2 sm:px-4 bg-black/50 border-t border-white/10">
           {me?.inHand && meInHand?.status === "ACTIVE" && liveHand ? (
-            <>
-              <Btn opt={me.pack} label="Pack" className="bg-[#8b1d2c] border-white/15 px-5 py-2.5 text-sm" onClick={() => act("PACK")} busy={busy} pending={pending?.type === "PACK"} onBlocked={showToast} />
-              <Btn opt={me.sideshow} label={`Side Show${me.sideshow.ok ? ` • ${inr(me.sideshow.amount)}` : ""}`} className="bg-fuchsia-700 border-fuchsia-300/30" onClick={() => act("SIDESHOW_REQUEST")} busy={busy} pending={pending?.type === "SIDESHOW_REQUEST"} onBlocked={showToast} />
-              <Btn opt={me.show} label={`Show${me.show.ok ? ` • ${inr(me.show.amount)}` : ""}`} className="bg-[#8b1d2c] border-white/15 px-5 py-2.5 text-sm" onClick={() => act("SHOW")} busy={busy} pending={pending?.type === "SHOW"} onBlocked={showToast} />
-              <div className="flex-1 flex justify-center">
-                <button
-                  disabled={busy}
-                  title={me.canSee.reason ?? undefined}
-                  onClick={() => {
-                    sfx.click();
-                    if (me.canSee.ok) act("SEE_CARDS");
-                    else if (me.canSee.reason) showToast(me.canSee.reason);
-                  }}
-                  className={`rounded-full px-6 py-2 text-sm font-bold bg-sky-500 shadow-lg transition-transform active:scale-95 duration-75 select-none ${me.canSee.ok ? "hover:bg-sky-400 cursor-pointer ring-2 ring-sky-300 animate-pulse" : "opacity-40 cursor-not-allowed"}`}
-                >
-                  {pending?.type === "SEE_CARDS" ? "…" : me.seen ? "Seen ✓" : "See"}
-                </button>
-              </div>
-              <Btn opt={me.double} label={`${me.seen ? "Chaal" : "Blind"} 2x`} amount={me.double.amount} className="bg-[#3d7a1f] border-lime-300/30" onClick={() => act("BET_DOUBLE")} busy={busy} pending={pending?.type === "BET_DOUBLE"} onBlocked={showToast} />
-              <Btn opt={me.min} label={me.seen ? "Chaal" : "Blind"} amount={me.min.amount} className="bg-[#b8231f] border-white/20 px-5" onClick={() => act("BET_MIN")} busy={busy} pending={pending?.type === "BET_MIN"} onBlocked={showToast} />
-            </>
+            <div className="grid grid-cols-6 gap-1.5 sm:gap-2.5 w-full max-w-4xl mx-auto">
+              <Btn opt={me.pack} label="Pack" className="bg-[#8b1d2c] border-rose-400/25" onClick={() => act("PACK")} busy={busy} pending={pending?.type === "PACK"} onBlocked={showToast} />
+              <Btn opt={me.sideshow} label="Side Show" amount={me.sideshow.ok ? me.sideshow.amount : undefined} className="bg-fuchsia-700 border-fuchsia-300/30" onClick={() => act("SIDESHOW_REQUEST")} busy={busy} pending={pending?.type === "SIDESHOW_REQUEST"} onBlocked={showToast} />
+              <Btn opt={me.show} label="Show" amount={me.show.ok ? me.show.amount : undefined} className="bg-amber-700 border-amber-300/30" onClick={() => act("SHOW")} busy={busy} pending={pending?.type === "SHOW"} onBlocked={showToast} />
+              <button
+                disabled={busy}
+                title={me.canSee.reason ?? undefined}
+                onClick={() => {
+                  sfx.click();
+                  if (me.canSee.ok) act("SEE_CARDS");
+                  else if (me.canSee.reason) showToast(me.canSee.reason);
+                }}
+                className={`h-11 w-full rounded-xl px-2 py-1 text-[11px] sm:text-xs font-bold border border-sky-300/30 bg-sky-500 text-white shadow-md flex items-center justify-center transition-all active:scale-95 duration-100 select-none ${me.canSee.ok ? "hover:bg-sky-400 cursor-pointer ring-2 ring-sky-300/70 animate-pulse" : "opacity-40 cursor-not-allowed"}`}
+              >
+                {pending?.type === "SEE_CARDS" ? "…" : me.seen ? "Seen ✓" : "See"}
+              </button>
+              <Btn opt={me.double} label={`${me.seen ? "Chaal" : "Blind"} 2x`} amount={me.double.amount} className="bg-[#2e7d32] border-lime-300/30" onClick={() => act("BET_DOUBLE")} busy={busy} pending={pending?.type === "BET_DOUBLE"} onBlocked={showToast} />
+              <Btn opt={me.min} label={me.seen ? "Chaal" : "Blind"} amount={me.min.amount} className="bg-[#c62828] border-rose-300/30" onClick={() => act("BET_MIN")} busy={busy} pending={pending?.type === "BET_MIN"} onBlocked={showToast} />
+            </div>
           ) : (
             <div className="flex-1 text-center text-[13px] text-white/60">
               {liveHand && meInHand?.status === "PACKED" ? "You packed — waiting for this hand to finish" : `Cards are dealt by the server • ${turnSecs}s per turn`}
