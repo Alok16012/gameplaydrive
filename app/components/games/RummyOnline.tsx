@@ -3,7 +3,7 @@
 import { clearActive } from "../../lib/rejoin";
 import { dealSound, sfx, useSoundOnRise } from "../../lib/sound";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownUp, ChevronLeft, ChevronUp, Hand, Layers, ListOrdered, LogOut, Menu, Plus, Trophy } from "lucide-react";
+import { ArrowDownUp, ArrowUpFromLine, ChevronLeft, ChevronUp, Hand, Layers, ListOrdered, LogOut, Menu, Plus, Trophy } from "lucide-react";
 import { inr, type Card } from "../../lib/data";
 import { KIND_LABEL, cardPoints, scoreGroups, type RCard, isJoker, isValueCard, jokerCards, valueBonus, wildKey } from "../../lib/rummyRules";
 import { useStore } from "../../lib/store";
@@ -758,19 +758,26 @@ export function RummyOnline({ nav, mode: askedMode, stake: askedStake, deals: as
             <div className={`-mt-1.5 relative rounded-full bg-[#141814] border px-2.5 py-0.5 text-[12px] whitespace-nowrap ${myTurn ? "border-neon-400/70" : "border-white/15"}`}>{tagText(mySeat, true)}</div>
           </div>
         )}
-        {/* Bottom-right of the avatar: Drop and Declare side by side (mirrors Group/Sort on the left); Exit sits at
-            the far right. Compact enough that all four fit on a 360px-tall phone held sideways. */}
+        {/* Bottom-right of the avatar: Drop, Discard and Declare side by side (mirrors Group/Sort on the left); Exit sits at
+            the far right. Compact enough that all fit on a 360px-tall phone held sideways. */}
         {inDeal && (
-          <div className="absolute z-20 bottom-2 flex items-center gap-2" style={{ left: "calc(50% + " + Math.round(70 * S) + "px)" }}>
-            <button disabled={!myTurn || v?.phase !== "draw" || busy} onClick={() => setConfirm("drop")} className={`rounded-full border-2 border-white/85 py-1.5 font-bold flex items-center gap-1.5 bg-black/30 shadow-md active:scale-95 transition-all disabled:opacity-40 ${tight ? "px-2.5 text-[13px]" : "px-3 sm:px-4 text-[14px] sm:text-[16px]"}`}>
-              <Hand size={16} /> Drop
+          <div className={`absolute z-20 bottom-2 flex items-center ${tight ? "gap-1.5" : "gap-2"}`} style={{ left: "calc(50% + " + Math.round(70 * S) + "px)" }}>
+            <button disabled={!myTurn || v?.phase !== "draw" || busy} onClick={() => setConfirm("drop")} className={`rounded-full border-2 border-white/85 py-1.5 font-bold flex items-center gap-1 bg-black/30 shadow-md active:scale-95 transition-all disabled:opacity-40 ${tight ? "px-2 text-[12px]" : "px-3 sm:px-4 text-[14px] sm:text-[16px]"}`}>
+              <Hand size={tight ? 14 : 16} /> Drop
+            </button>
+            <button
+              disabled={!canDiscard}
+              onClick={() => (canDiscard ? act("discard", sel[0]) : showToast("Select 1 card to discard"))}
+              className={`rounded-full border-2 py-1.5 font-bold flex items-center gap-1 shadow-md active:scale-95 transition-all disabled:opacity-40 ${tight ? "px-2 text-[12px]" : "px-3 sm:px-4 text-[14px] sm:text-[16px]"} ${canDiscard ? "border-white bg-white text-black animate-pulse" : "border-white/75 bg-black/30 text-white/90"}`}
+            >
+              <ArrowUpFromLine size={tight ? 14 : 16} /> Discard
             </button>
             <button
               disabled={!myTurn || v?.phase !== "discard" || busy}
               onClick={() => (canDiscard ? setConfirm("declare") : showToast("Select the card to put on Show, then tap Declare"))}
-              className={`rounded-full border-2 py-1.5 font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition-all disabled:opacity-40 ${tight ? "px-2.5 text-[13px]" : "px-3 sm:px-4 text-[14px] sm:text-[16px]"} ${canDiscard ? "border-gold-300 bg-gold-500 text-black animate-pulse" : "border-gold-300/70 bg-black/30 text-gold-200"}`}
+              className={`rounded-full border-2 py-1.5 font-bold flex items-center gap-1 shadow-md active:scale-95 transition-all disabled:opacity-40 ${tight ? "px-2 text-[12px]" : "px-3 sm:px-4 text-[14px] sm:text-[16px]"} ${canDiscard ? "border-gold-300 bg-gold-500 text-black animate-pulse" : "border-gold-300/70 bg-black/30 text-gold-200"}`}
             >
-              <Trophy size={16} /> Declare
+              <Trophy size={tight ? 14 : 16} /> Declare
             </button>
           </div>
         )}
