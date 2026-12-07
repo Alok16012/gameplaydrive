@@ -2,7 +2,7 @@
 
 /* GameHub palette — deep navy casino night with neon-green actions and gold highlights. */
 @theme {
-  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-poppins), "Segoe UI Symbol", "Apple Symbols", "Segoe UI Emoji", "Noto Color Emoji", ui-sans-serif, system-ui, sans-serif;
   --color-night-950: #070b22;
   --color-night-900: #0a0f2c;
   --color-night-800: #111838;
@@ -36,7 +36,7 @@ body {
   padding: 0;
   background: #05081a;
   color: var(--ink);
-  font-family: var(--font-poppins), system-ui, sans-serif;
+  font-family: var(--font-poppins), "Segoe UI Symbol", "Apple Symbols", "Segoe UI Emoji", "Noto Color Emoji", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }

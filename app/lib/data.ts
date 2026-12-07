@@ -218,9 +218,9 @@ export function deck(): Card[] {
   return d;
 }
 
-/** Format a coin amount (virtual coins — no cash value). Named `inr` for historical reasons. */
+/** Format an INR coin amount using the Indian numbering system (e.g. ₹1,50,000). */
 export const inr = (n: number) =>
-  "🪙 " + Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  "₹" + Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export const AVATARS = ["👨🏽", "👩🏻", "🧔🏾", "👨🏻‍🦱", "👩🏽‍🦱", "🧑🏼"];
 export const BOT_NAMES = ["Arjun", "Priya", "Vikram", "Sneha", "Karan", "Meera"];

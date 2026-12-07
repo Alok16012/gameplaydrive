@@ -8,7 +8,7 @@ import { inr, type Card } from "../../lib/data";
 import { KIND_LABEL, cardPoints, scoreGroups, type RCard, isJoker, isValueCard, jokerCards, valueBonus, wildKey } from "../../lib/rummyRules";
 import { useStore } from "../../lib/store";
 import { errText, fire, joinOnce, supabase } from "../../lib/supabase";
-import { Header, HomeButton, Money, PlayingCard, Sheet } from "../ui";
+import { Header, HomeButton, Money, PlayingCard, Sheet, SuitIcon } from "../ui";
 import { BotTag, DealerChip, ResultSheet, TimerAvatar, dealerSeat } from "./bots";
 import { LandscapeStage } from "./LandscapeStage";
 import { TableMenu } from "./TableMenu";
@@ -1034,11 +1034,13 @@ function RcCard({ card, w, h, wild, value, selected, onClick, className = "", st
       className={`${className} ${className.includes("absolute") ? "" : "relative"} rounded-[10px] bg-white border border-black/15 shadow-[0_2px_6px_rgba(0,0,0,.35)] transition-transform ${selected ? "-translate-y-4 ring-[3px] ring-sky-400" : ""} ${onClick ? "cursor-pointer" : ""}`}
       style={{ width: w, height: h, ...style }}
     >
-      <div className="absolute font-bold leading-[0.9] text-center" style={{ left: w * 0.07, top: h * 0.05, color: ink, fontSize: h * 0.27, width: w * 0.32 }}>
+      <div className="absolute font-bold leading-[0.9] text-center flex flex-col items-center" style={{ left: w * 0.07, top: h * 0.05, color: ink, fontSize: h * 0.27, width: w * 0.32 }}>
         <div style={{ letterSpacing: card.r === "10" ? "-0.08em" : undefined }}>{card.r}</div>
-        <div style={{ fontSize: h * 0.21 }}>{card.s}</div>
+        <div style={{ fontSize: h * 0.21 }} className="mt-0.5"><SuitIcon suit={card.s} className="w-[1em] h-[1em]" /></div>
       </div>
-      <div className="absolute leading-none" style={{ right: w * 0.08, bottom: h * 0.05, color: ink, fontSize: h * 0.42 }}>{card.s}</div>
+      <div className="absolute leading-none" style={{ right: w * 0.08, bottom: h * 0.05, color: ink, fontSize: h * 0.42 }}>
+        <SuitIcon suit={card.s} className="w-[1em] h-[1em]" />
+      </div>
       {wild && <div className="absolute -left-1 top-1 rounded-r-md bg-sky-600 text-white font-bold grid place-items-center" style={{ width: h * 0.15, height: h * 0.18, fontSize: h * 0.12 }}>J</div>}
       {value && <div className="absolute -left-1 rounded-r-md bg-amber-400 text-black font-bold grid place-items-center" style={{ top: h * 0.26, width: h * 0.15, height: h * 0.18, fontSize: h * 0.12 }} title="Value card">V</div>}
     </div>

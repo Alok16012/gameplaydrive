@@ -7,6 +7,37 @@ import { Bell, ChevronLeft, Gamepad2, Home, Menu, Wallet as WalletIcon } from "l
 import type { Card } from "../lib/data";
 import { useStore } from "../lib/store";
 
+/** Crisp inline SVG playing-card suit icon (never depends on system emoji/symbol fonts). */
+export function SuitIcon({ suit, className = "inline-block w-[0.9em] h-[0.9em]" }: { suit: Card["s"] | string; className?: string }) {
+  switch (suit) {
+    case "♠":
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+          <path d="M12 2C9 6.5 3.5 10 3.5 14.2c0 2.7 2.1 4.6 4.6 4.6 1.3 0 2.4-.6 3.1-1.5-.2 1.6-.9 3-2.2 4.2h6c-1.3-1.2-2-2.6-2.2-4.2.7.9 1.8 1.5 3.1 1.5 2.5 0 4.6-1.9 4.6-4.6C20.5 10 15 6.5 12 2z" />
+        </svg>
+      );
+    case "♥":
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+        </svg>
+      );
+    case "♦":
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+          <path d="M12 2L4.5 12 12 22l7.5-10L12 2z" />
+        </svg>
+      );
+    case "♣":
+    default:
+      return (
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+          <path d="M12 2.5a4.2 4.2 0 0 0-4.2 4.2c0 1.4.7 2.6 1.7 3.4a4.2 4.2 0 0 0-6 3.8 4.2 4.2 0 0 0 4.2 4.2c1.4 0 2.6-.7 3.4-1.7-.2 1.7-.9 3.3-2.1 4.6h6c-1.2-1.3-1.9-2.9-2.1-4.6.8 1 2 1.7 3.4 1.7a4.2 4.2 0 0 0 4.2-4.2 4.2 4.2 0 0 0-6-3.8c1-.8 1.7-2 1.7-3.4A4.2 4.2 0 0 0 12 2.5z" />
+        </svg>
+      );
+  }
+}
+
 export function PlayingCard({
   card,
   size = "md",
@@ -57,15 +88,15 @@ export function PlayingCard({
         selected ? "-translate-y-3 ring-2 ring-neon-400" : ""
       } ${onClick ? "cursor-pointer" : ""}`}
     >
-      <div className={`absolute left-1 top-0.5 leading-none font-bold ${red ? "text-red-600" : "text-slate-900"}`}>
+      <div className={`absolute left-1 top-0.5 leading-none font-bold flex flex-col items-center ${red ? "text-red-600" : "text-slate-900"}`}>
         <div>{card.r}</div>
-        <div>{card.s}</div>
+        <SuitIcon suit={card.s} className="w-[0.95em] h-[0.95em]" />
       </div>
       <div
-        className={`absolute right-1 bottom-0.5 font-bold ${red ? "text-red-600" : "text-slate-900"}`}
+        className={`absolute right-1 bottom-0.5 font-bold flex items-center justify-center ${red ? "text-red-600" : "text-slate-900"}`}
         style={{ fontSize: "1.6em", lineHeight: 1 }}
       >
-        {card.s}
+        <SuitIcon suit={card.s} className="w-[0.95em] h-[0.95em]" />
       </div>
     </div>
   );
@@ -229,7 +260,7 @@ export function Avatar({ emoji = "👨🏽", size = 40, ring = true }: { emoji?:
 
 export function Money({ n, className = "" }: { n: number; className?: string }) {
   const { hidden } = useStore();
-  return <span className={className}>{hidden ? "🪙 ••••" : `🪙 ${n.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}</span>;
+  return <span className={className}>{hidden ? "₹••••" : `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}</span>;
 }
 
 export function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
