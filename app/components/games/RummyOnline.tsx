@@ -751,66 +751,77 @@ export function RummyOnline({ nav, mode: askedMode, stake: askedStake, deals: as
           )}
         </div>
 
-        {/* Me: avatar and tag at the bottom centre, Drop to the right */}
-        {mySeat && (
-          <div className="absolute left-1/2 -translate-x-1/2 bottom-0 z-10 flex flex-col items-center">
-            <RcAvatar emoji={mySeat.emoji} size={av} active={!!myTurn} left={myTurn ? secsTo(v!.turn_ends) : 0} total={turnSecs} badge={playing && (mySeat.dropped || mySeat.wrong) ? "Dropped" : null} dealer={v?.me != null && dealer === v.me} />
-            <div className={`-mt-1.5 relative rounded-full bg-[#141814] border px-2.5 py-0.5 text-[12px] whitespace-nowrap ${myTurn ? "border-neon-400/70" : "border-white/15"}`}>{tagText(mySeat, true)}</div>
+        {/* Unified bottom bar: Group & Sort (left) • Avatar (centre) • Drop, Discard, Declare & Exit (right).
+            Uses a single flex row so buttons never collide or get clipped on narrow mobile screens. */}
+        <div className={`absolute inset-x-0 bottom-1.5 z-20 flex items-end justify-between ${tight ? "px-2 gap-1.5" : "px-4 sm:px-6 gap-3"}`}>
+          {/* Bottom-left: Group & Sort */}
+          <div className="flex-1 flex items-center justify-end min-w-0">
+            {inDeal ? (
+              <div className={`flex items-center ${tight ? "gap-1" : "gap-2"}`}>
+                <button
+                  onClick={makeGroup}
+                  className={`rounded-full border-2 font-bold flex items-center whitespace-nowrap shadow-md active:scale-95 transition-all ${tight ? "px-2.5 py-1 text-[11px] gap-1" : "px-3.5 sm:px-4 py-1.5 text-[14px] sm:text-[15px] gap-1.5"} ${
+                    sel.length ? "border-white bg-white/20 text-white" : "border-white/85 bg-black/40 text-white/90"
+                  }`}
+                >
+                  <Layers size={tight ? 13 : 16} /> Group
+                </button>
+                <button
+                  onClick={sortHand}
+                  className={`rounded-full border-2 border-white/85 font-bold flex items-center whitespace-nowrap bg-black/40 text-white/90 shadow-md active:scale-95 transition-all ${tight ? "px-2.5 py-1 text-[11px] gap-1" : "px-3.5 sm:px-4 py-1.5 text-[14px] sm:text-[15px] gap-1.5"}`}
+                >
+                  <ArrowDownUp size={tight ? 13 : 16} /> Sort
+                </button>
+              </div>
+            ) : !inDeal && v && mode !== "points" ? (
+              <div className="text-[11px] text-white/45 truncate mr-auto">Leaving mid-deal counts as a drop</div>
+            ) : null}
           </div>
-        )}
-        {/* Bottom-right of the avatar: Drop, Discard and Declare side by side (mirrors Group/Sort on the left); Exit sits at
-            the far right. Compact enough that all fit on a 360px-tall phone held sideways. */}
-        {inDeal && (
-          <div className={`absolute z-20 bottom-2 flex items-center ${tight ? "gap-1.5" : "gap-2"}`} style={{ left: "calc(50% + " + Math.round(70 * S) + "px)" }}>
-            <button disabled={!myTurn || v?.phase !== "draw" || busy} onClick={() => setConfirm("drop")} className={`rounded-full border-2 border-white/85 py-1.5 font-bold flex items-center gap-1 bg-black/30 shadow-md active:scale-95 transition-all disabled:opacity-40 ${tight ? "px-2 text-[12px]" : "px-3 sm:px-4 text-[14px] sm:text-[16px]"}`}>
-              <Hand size={tight ? 14 : 16} /> Drop
-            </button>
-            <button
-              disabled={!canDiscard}
-              onClick={() => (canDiscard ? act("discard", sel[0]) : showToast("Select 1 card to discard"))}
-              className={`rounded-full border-2 py-1.5 font-bold flex items-center gap-1 shadow-md active:scale-95 transition-all disabled:opacity-40 ${tight ? "px-2 text-[12px]" : "px-3 sm:px-4 text-[14px] sm:text-[16px]"} ${canDiscard ? "border-white bg-white text-black animate-pulse" : "border-white/75 bg-black/30 text-white/90"}`}
-            >
-              <ArrowUpFromLine size={tight ? 14 : 16} /> Discard
-            </button>
-            <button
-              disabled={!myTurn || v?.phase !== "discard" || busy}
-              onClick={() => (canDiscard ? setConfirm("declare") : showToast("Select the card to put on Show, then tap Declare"))}
-              className={`rounded-full border-2 py-1.5 font-bold flex items-center gap-1 shadow-md active:scale-95 transition-all disabled:opacity-40 ${tight ? "px-2 text-[12px]" : "px-3 sm:px-4 text-[14px] sm:text-[16px]"} ${canDiscard ? "border-gold-300 bg-gold-500 text-black animate-pulse" : "border-gold-300/70 bg-black/30 text-gold-200"}`}
-            >
-              <Trophy size={tight ? 14 : 16} /> Declare
-            </button>
-          </div>
-        )}
 
-        {/* Bottom-left: sort and group in sequence next to user profile */}
-        {inDeal && (
-          <div
-            className="absolute z-20 bottom-2 flex items-center gap-2"
-            style={{ right: "calc(50% + " + Math.round(70 * S) + "px)" }}
-          >
+          {/* Centre: Avatar & tag */}
+          {mySeat && (
+            <div className="shrink-0 flex flex-col items-center">
+              <RcAvatar emoji={mySeat.emoji} size={av} active={!!myTurn} left={myTurn ? secsTo(v!.turn_ends) : 0} total={turnSecs} badge={playing && (mySeat.dropped || mySeat.wrong) ? "Dropped" : null} dealer={v?.me != null && dealer === v.me} />
+              <div className={`-mt-1.5 relative rounded-full bg-[#141814] border px-2.5 py-0.5 text-[11px] sm:text-[12px] whitespace-nowrap ${myTurn ? "border-neon-400/70" : "border-white/15"}`}>{tagText(mySeat, true)}</div>
+            </div>
+          )}
+
+          {/* Bottom-right: Drop, Discard, Declare & Exit */}
+          <div className={`flex-1 flex items-center justify-between min-w-0 ${tight ? "gap-1" : "gap-2"}`}>
+            {inDeal ? (
+              <div className={`flex items-center min-w-0 ${tight ? "gap-1" : "gap-2"}`}>
+                <button
+                  disabled={!myTurn || v?.phase !== "draw" || busy}
+                  onClick={() => setConfirm("drop")}
+                  className={`rounded-full border-2 border-white/85 font-bold flex items-center whitespace-nowrap bg-black/35 shadow-md active:scale-95 transition-all disabled:opacity-40 ${tight ? "px-2 py-1 text-[11px] gap-1" : "px-3 sm:px-4 py-1.5 text-[13px] sm:text-[15px] gap-1.5"}`}
+                >
+                  <Hand size={tight ? 13 : 15} /> Drop
+                </button>
+                <button
+                  disabled={!canDiscard}
+                  onClick={() => (canDiscard ? act("discard", sel[0]) : showToast("Select 1 card to discard"))}
+                  className={`rounded-full border-2 font-bold flex items-center whitespace-nowrap shadow-md active:scale-95 transition-all disabled:opacity-40 ${tight ? "px-2 py-1 text-[11px] gap-1" : "px-3 sm:px-4 py-1.5 text-[13px] sm:text-[15px] gap-1.5"} ${canDiscard ? "border-white bg-white text-black animate-pulse" : "border-white/75 bg-black/35 text-white/90"}`}
+                >
+                  <ArrowUpFromLine size={tight ? 13 : 15} /> Discard
+                </button>
+                <button
+                  disabled={!myTurn || v?.phase !== "discard" || busy}
+                  onClick={() => (canDiscard ? setConfirm("declare") : showToast("Select the card to put on Show, then tap Declare"))}
+                  className={`rounded-full border-2 font-bold flex items-center whitespace-nowrap shadow-md active:scale-95 transition-all disabled:opacity-40 ${tight ? "px-2 py-1 text-[11px] gap-1" : "px-3 sm:px-4 py-1.5 text-[13px] sm:text-[15px] gap-1.5"} ${canDiscard ? "border-gold-300 bg-gold-500 text-black animate-pulse" : "border-gold-300/70 bg-black/35 text-gold-200"}`}
+                >
+                  <Trophy size={tight ? 13 : 15} /> Declare
+                </button>
+              </div>
+            ) : <div />}
             <button
-              onClick={makeGroup}
-              className={`rounded-full border-2 py-1.5 font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition-all ${tight ? "px-2.5 text-[13px]" : "px-3.5 sm:px-4 text-[15px] sm:text-[16px]"} ${
-                sel.length ? "border-white bg-white/20 text-white" : "border-white/85 bg-black/40 text-white/90"
-              }`}
+              onClick={() => setTableMenu(true)}
+              aria-label="Exit the table"
+              className={`shrink-0 rounded-full border-2 border-rose-300/80 font-bold flex items-center justify-center whitespace-nowrap bg-black/40 text-rose-200 shadow-md active:scale-95 transition-all ${tight ? "w-7 h-7 p-0" : "px-3 sm:px-3.5 py-1.5 text-[13px] sm:text-[15px] gap-1.5"}`}
             >
-              <Layers size={17} /> Group
-            </button>
-            <button
-              onClick={sortHand}
-              className={`rounded-full border-2 border-white/85 py-1.5 font-bold flex items-center gap-1.5 bg-black/40 text-white/90 shadow-md active:scale-95 transition-all ${tight ? "px-2.5 text-[13px]" : "px-3.5 sm:px-4 text-[15px] sm:text-[16px]"}`}
-            >
-              <ArrowDownUp size={17} /> Sort
+              <LogOut size={tight ? 13 : 15} />{!tight && " Exit"}
             </button>
           </div>
-        )}
-        {/* Bottom-right: exit the table (asks first) */}
-        <button onClick={() => setTableMenu(true)} aria-label="Exit the table" className={`absolute z-20 bottom-2 right-[2%] rounded-full border-2 border-rose-300/80 py-1.5 font-bold flex items-center gap-1.5 bg-black/40 text-rose-200 shadow-md active:scale-95 transition-all ${tight ? "px-2.5 text-[13px]" : "px-3 sm:px-3.5 text-[14px] sm:text-[15px]"}`}>
-          <LogOut size={16} />{!tight && " Exit"}
-        </button>
-        {!inDeal && v && mode !== "points" && (
-          <div className="absolute left-[3%] bottom-3 z-20 text-[11px] text-white/45 max-w-[30%]">Leaving mid-deal counts as a drop and forfeits the match</div>
-        )}
+        </div>
       </div>
 
       {flights.map((f) => {
