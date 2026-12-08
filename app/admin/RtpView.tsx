@@ -207,7 +207,7 @@ export function RtpView() {
                       {actual === null ? <span className="text-white/30">…</span> : paid === null ? <span className="text-xs text-white/40">No bets</span> : (
                         <>
                           <span className={`font-semibold ${paid > 100 ? "text-rose-400" : "text-emerald-400"}`}>{paid.toFixed(1)}%</span>
-                          <div className="text-[11px] text-white/40">🪙 {n(Number(act!.stakes))} bet • {n(Number(act!.returns))} back • {act!.players} players</div>
+                          <div className="text-[11px] text-white/40">₹ {n(Number(act!.stakes))} bet • {n(Number(act!.returns))} back • {act!.players} players</div>
                         </>
                       )}
                     </td>
@@ -221,7 +221,7 @@ export function RtpView() {
               <tfoot>
                 <tr className="border-t border-white/10 bg-white/[0.03] text-sm">
                   <td className="px-4 py-3 font-semibold" colSpan={3}>All games • last {days} days</td>
-                  <td className="px-4 py-3 whitespace-nowrap"><span className={`font-semibold ${totals.r > totals.s ? "text-rose-400" : "text-emerald-400"}`}>{((100 * totals.r) / totals.s).toFixed(1)}%</span><div className="text-[11px] text-white/40">🪙 {n(totals.s)} bet • {n(totals.r)} back • house {n(totals.s - totals.r)}</div></td>
+                  <td className="px-4 py-3 whitespace-nowrap"><span className={`font-semibold ${totals.r > totals.s ? "text-rose-400" : "text-emerald-400"}`}>{((100 * totals.r) / totals.s).toFixed(1)}%</span><div className="text-[11px] text-white/40">₹ {n(totals.s)} bet • {n(totals.r)} back • house {n(totals.s - totals.r)}</div></td>
                   <td colSpan={2} />
                 </tr>
               </tfoot>

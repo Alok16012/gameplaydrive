@@ -797,7 +797,7 @@ export function ReportsView({
                         <Coins size={12} className="text-amber-400" /> Current Live Wallet Balance
                       </div>
                       <div className="text-2xl font-black text-amber-300 font-mono tabular-nums tracking-tight mt-0.5">
-                        🪙 {fmt(selectedAccount.coins)}
+                        ₹ {fmt(selectedAccount.coins)}
                       </div>
                       <div className="text-[10px] text-white/40 mt-0.5">Verified from public.wallets</div>
                     </div>
@@ -881,7 +881,7 @@ export function ReportsView({
                 <div className="card p-3.5 bg-white/5 border border-white/5 rounded-xl">
                   <div className="text-[10px] text-white/50 uppercase tracking-wider font-semibold">Opening Balance</div>
                   <div className="text-lg font-bold text-white/90 mt-1 tabular-nums font-mono">
-                    🪙 {fmt(settlement.opening)}
+                    ₹ {fmt(settlement.opening)}
                   </div>
                   <div className="text-[10px] text-white/40 mt-0.5">Start of period</div>
                 </div>
@@ -908,7 +908,7 @@ export function ReportsView({
                 <div className="card p-3.5 bg-amber-500/5 border border-amber-500/20 rounded-xl">
                   <div className="text-[10px] text-amber-300/80 uppercase tracking-wider font-semibold">Turnover / Bets Staked</div>
                   <div className="text-lg font-bold text-amber-300 mt-1 tabular-nums font-mono">
-                    🪙 {fmt(settlement.bets)}
+                    ₹ {fmt(settlement.bets)}
                   </div>
                   <div className="text-[10px] text-amber-300/60 mt-0.5">Total gaming stakes</div>
                 </div>
@@ -976,7 +976,7 @@ export function ReportsView({
                   </span>
                   <span className="text-amber-400 font-bold">=</span>
                   <span className="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30">
-                    Reconciled Closing: 🪙 {fmt(settlement.reconciled)}
+                    Reconciled Closing: ₹ {fmt(settlement.reconciled)}
                   </span>
                 </div>
 
@@ -1025,7 +1025,7 @@ export function ReportsView({
                       .filter((a) => a.role === "player")
                       .map((a) => (
                         <option key={a.id} value={a.id} className="bg-[#0b102e] text-white">
-                          {a.name} ({a.code}) {a.username ? `• @${a.username}` : ""} — 🪙 {fmt(a.coins)}
+                          {a.name} ({a.code}) {a.username ? `• @${a.username}` : ""} — ₹ {fmt(a.coins)}
                         </option>
                       ))}
                   </optgroup>
@@ -1034,7 +1034,7 @@ export function ReportsView({
                       .filter((a) => a.role !== "player")
                       .map((a) => (
                         <option key={a.id} value={a.id} className="bg-[#0b102e] text-white">
-                          {a.name} ({a.code} • {ROLE_LABEL[a.role]}) — 🪙 {fmt(a.coins)}
+                          {a.name} ({a.code} • {ROLE_LABEL[a.role]}) — ₹ {fmt(a.coins)}
                         </option>
                       ))}
                   </optgroup>
@@ -1220,17 +1220,17 @@ export function ReportsView({
 
                         {/* Debit */}
                         <td className="px-4 py-3 text-right font-mono font-bold text-rose-400 whitespace-nowrap">
-                          {isDebit ? `- 🪙 ${fmt(Math.abs(r.amount))}` : "—"}
+                          {isDebit ? `- ₹ ${fmt(Math.abs(r.amount))}` : "—"}
                         </td>
 
                         {/* Credit */}
                         <td className="px-4 py-3 text-right font-mono font-bold text-emerald-400 whitespace-nowrap">
-                          {isCredit ? `+ 🪙 ${fmt(r.amount)}` : "—"}
+                          {isCredit ? `+ ₹ ${fmt(r.amount)}` : "—"}
                         </td>
 
                         {/* Balance After */}
                         <td className="px-4 py-3 text-right font-mono font-bold text-amber-300 whitespace-nowrap">
-                          🪙 {fmt(r.balance_after)}
+                          ₹ {fmt(r.balance_after)}
                         </td>
 
                         {/* Inspect Action */}
@@ -1282,11 +1282,11 @@ export function ReportsView({
                     </span>
                     <span>•</span>
                     <span className="text-rose-400">
-                      Total Debits: <b>- 🪙 {fmt(settlement.withdrawals + settlement.bets)}</b>
+                      Total Debits: <b>- ₹ {fmt(settlement.withdrawals + settlement.bets)}</b>
                     </span>
                     <span>•</span>
                     <span className="text-emerald-400">
-                      Total Credits: <b>+ 🪙 {fmt(settlement.deposits + settlement.winsAndRefunds)}</b>
+                      Total Credits: <b>+ ₹ {fmt(settlement.deposits + settlement.winsAndRefunds)}</b>
                     </span>
                   </div>
 
@@ -1410,8 +1410,8 @@ export function ReportsView({
                             {ROLE_LABEL[u.role]}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-gold-300">🪙 {fmt(u.coins)}</td>
-                        <td className="px-4 py-3 text-right font-mono text-amber-300">🪙 {fmt(bets)}</td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-gold-300">₹ {fmt(u.coins)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-amber-300">₹ {fmt(bets)}</td>
                         <td className="px-4 py-3 text-right font-mono text-white/70">{count}</td>
                         <td className={`px-4 py-3 text-right font-mono font-bold ${pl >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{pl >= 0 ? "+" : ""}{fmt(pl)}</td>
                         <td className={`px-4 py-3 text-right font-mono font-bold ${house >= 0 ? "text-sky-400" : "text-rose-400"}`}>{house >= 0 ? "+" : ""}{fmt(house)}</td>
@@ -1485,7 +1485,7 @@ export function ReportsView({
                         <td className="px-4 py-3 text-right font-mono text-white/70">
                           {b.market_type === "FANCY" ? b.line : Number(b.odds)}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-amber-300">🪙 {fmt(Number(b.stake))}</td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-amber-300">₹ {fmt(Number(b.stake))}</td>
                         <td className="px-4 py-3 text-right font-mono font-bold text-emerald-400 whitespace-nowrap">
                           +{fmt(Number(b.profit))} / <span className="text-rose-400">-{fmt(Number(b.exposure))}</span>
                         </td>
@@ -1578,7 +1578,7 @@ export function ReportsView({
                       {a.code} • {ROLE_LABEL[a.role]}
                     </div>
                     <div className="text-xs text-gold-300 font-mono mt-1">
-                      🪙 {fmt(a.coins)}
+                      ₹ {fmt(a.coins)}
                     </div>
                   </div>
 
@@ -1631,10 +1631,10 @@ export function ReportsView({
                     return (
                       <tr key={g.name} className="hover:bg-white/[0.02]">
                         <td className="px-4 py-3 font-semibold text-white">{g.name}</td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-amber-300">🪙 {fmt(g.bets)}</td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-amber-300">₹ {fmt(g.bets)}</td>
                         <td className="px-4 py-3 text-right font-mono text-white/80">{g.count}</td>
                         <td className="px-4 py-3 text-right font-mono text-white/80">{g.players.size}</td>
-                        <td className="px-4 py-3 text-right font-mono text-sky-300">🪙 {fmt(g.returns)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-sky-300">₹ {fmt(g.returns)}</td>
                         <td className={`px-4 py-3 text-right font-mono font-bold ${net >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{net >= 0 ? "+" : ""}{fmt(net)}</td>
                       </tr>
                     );
@@ -1671,7 +1671,7 @@ export function ReportsView({
                     <tr key={idx} className="hover:bg-white/[0.02]">
                       <td className="px-4 py-3 font-semibold text-white">{m.match}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gold-300">
-                        🪙 {fmt(m.vol)}
+                        ₹ {fmt(m.vol)}
                       </td>
                       <td className="px-4 py-3 text-right font-mono text-white/80">{m.bets}</td>
                       <td
@@ -1728,10 +1728,10 @@ export function ReportsView({
                     return (
                       <tr key={g.name} className="hover:bg-white/[0.02]">
                         <td className="px-4 py-3 font-semibold text-white">{g.name}</td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-amber-300">🪙 {fmt(g.bets)}</td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-amber-300">₹ {fmt(g.bets)}</td>
                         <td className="px-4 py-3 text-right font-mono text-white/80">{g.count}</td>
                         <td className="px-4 py-3 text-right font-mono text-white/80">{g.players.size}</td>
-                        <td className="px-4 py-3 text-right font-mono text-sky-300">🪙 {fmt(g.returns)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-sky-300">₹ {fmt(g.returns)}</td>
                         <td className={`px-4 py-3 text-right font-mono font-bold ${net >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{net >= 0 ? "+" : ""}{fmt(net)}</td>
                       </tr>
                     );
@@ -1782,7 +1782,7 @@ export function ReportsView({
                       <td className="px-4 py-3 text-white/80">{ROLE_LABEL[u.role]}</td>
                       <td className="px-4 py-3 text-white/60">{u.state || "—"}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gold-300">
-                        🪙 {fmt(u.coins)}
+                        ₹ {fmt(u.coins)}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span
@@ -1812,16 +1812,16 @@ export function ReportsView({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="p-4 rounded-xl border border-white/10 bg-white/5">
                 <div className="text-xs text-white/50">Platform Turnover</div>
-                <div className="text-2xl font-bold text-gold-300 font-mono mt-1">🪙 {fmt(settlement.bets)}</div>
+                <div className="text-2xl font-bold text-gold-300 font-mono mt-1">₹ {fmt(settlement.bets)}</div>
               </div>
               <div className="p-4 rounded-xl border border-white/10 bg-white/5">
                 <div className="text-xs text-white/50">Player Payouts (wins + refunds)</div>
-                <div className="text-2xl font-bold text-sky-400 font-mono mt-1">🪙 {fmt(settlement.winsAndRefunds)}</div>
+                <div className="text-2xl font-bold text-sky-400 font-mono mt-1">₹ {fmt(settlement.winsAndRefunds)}</div>
               </div>
               <div className="p-4 rounded-xl border border-white/10 bg-white/5">
                 <div className="text-xs text-white/50">Net House Profit</div>
                 <div className={`text-2xl font-bold font-mono mt-1 ${settlement.houseNetPL >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                  🪙 {settlement.houseNetPL >= 0 ? "+" : ""}{fmt(settlement.houseNetPL)}
+                  ₹ {settlement.houseNetPL >= 0 ? "+" : ""}{fmt(settlement.houseNetPL)}
                 </div>
               </div>
             </div>
@@ -1843,10 +1843,10 @@ export function ReportsView({
                     return (
                       <tr key={g.name} className="hover:bg-white/[0.02]">
                         <td className="px-4 py-3 font-semibold text-white">{g.name}</td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-amber-300">🪙 {fmt(g.bets)}</td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-amber-300">₹ {fmt(g.bets)}</td>
                         <td className="px-4 py-3 text-right font-mono text-white/80">{g.count}</td>
                         <td className="px-4 py-3 text-right font-mono text-white/80">{g.players.size}</td>
-                        <td className="px-4 py-3 text-right font-mono text-sky-300">🪙 {fmt(g.returns)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-sky-300">₹ {fmt(g.returns)}</td>
                         <td className={`px-4 py-3 text-right font-mono font-bold ${net >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{net >= 0 ? "+" : ""}{fmt(net)}</td>
                       </tr>
                     );
@@ -1885,11 +1885,11 @@ export function ReportsView({
                           <div>{u.name}</div>
                           <div className="text-[10px] text-white/40">{u.username || u.code}</div>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono text-amber-300">🪙 {fmt(bets)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-amber-300">₹ {fmt(bets)}</td>
                         <td className="px-4 py-3 text-right font-mono text-white/70">{count}</td>
-                        <td className="px-4 py-3 text-right font-mono text-sky-300">🪙 {fmt(returns)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-sky-300">₹ {fmt(returns)}</td>
                         <td className={`px-4 py-3 text-right font-mono font-bold ${pl >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{pl >= 0 ? "+" : ""}{fmt(pl)}</td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-gold-300">🪙 {fmt(u.coins)}</td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-gold-300">₹ {fmt(u.coins)}</td>
                       </tr>
                     );
                   })}
@@ -1965,12 +1965,12 @@ export function ReportsView({
                 isCredit ? "text-emerald-400" : isDebit ? "text-rose-400" : "text-white"
               }`}
             >
-              {isCredit ? `+ 🪙 ${fmt(viewRow.amount)} (Credit)` : `- 🪙 ${fmt(Math.abs(viewRow.amount))} (Debit)`}
+              {isCredit ? `+ ₹ ${fmt(viewRow.amount)} (Credit)` : `- ₹ ${fmt(Math.abs(viewRow.amount))} (Debit)`}
             </span>
           )],
           ["Wallet Balance After", (
             <span className="font-mono font-bold text-amber-300">
-              🪙 {fmt(viewRow.balance_after)}
+              ₹ {fmt(viewRow.balance_after)}
             </span>
           )],
         ];

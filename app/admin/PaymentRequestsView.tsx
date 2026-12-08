@@ -128,7 +128,7 @@ export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () =
           ok: true,
           text:
             status === "approved"
-              ? `Approved #${id.slice(0, 8).toUpperCase()}${typeof j.balance === "number" ? ` • New balance: 🪙 ${j.balance.toLocaleString("en-IN")}` : ""}`
+              ? `Approved #${id.slice(0, 8).toUpperCase()}${typeof j.balance === "number" ? ` • New balance: ₹ ${j.balance.toLocaleString("en-IN")}` : ""}`
               : `Rejected #${id.slice(0, 8).toUpperCase()}`,
         });
         await loadRequests();
@@ -236,9 +236,9 @@ export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () =
                 )}
                 <div className="text-sm font-bold text-white">
                   {r.type === "withdraw" ? (
-                    `🪙 ${Number(r.amount ?? 0).toLocaleString("en-IN")}`
+                    `₹ ${Number(r.amount ?? 0).toLocaleString("en-IN")}`
                   ) : (
-                    <span>{r.amount ? `🪙 ${Number(r.amount).toLocaleString("en-IN")} • ` : ""}UTR: {r.utr}</span>
+                    <span>{r.amount ? `₹ ${Number(r.amount).toLocaleString("en-IN")} • ` : ""}UTR: {r.utr}</span>
                   )}
                 </div>
               </div>
@@ -310,9 +310,9 @@ export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () =
                   </td>
                   <td className="px-4 py-3 text-white font-semibold">
                     {r.type === "withdraw" ? (
-                      `🪙 ${Number(r.amount ?? 0).toLocaleString("en-IN")}`
+                      `₹ ${Number(r.amount ?? 0).toLocaleString("en-IN")}`
                     ) : (
-                      <span>{r.amount ? `🪙 ${Number(r.amount).toLocaleString("en-IN")} • ` : ""}UTR: {r.utr}</span>
+                      <span>{r.amount ? `₹ ${Number(r.amount).toLocaleString("en-IN")} • ` : ""}UTR: {r.utr}</span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-white/70 min-w-[250px] whitespace-normal break-words" title={r.bank_details}>

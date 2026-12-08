@@ -89,7 +89,7 @@ export default function AdminApp() {
         {/* Upcoming Fixtures ticker matching exchange panel */}
         <div className="mt-4 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/5 text-[11px] flex items-center gap-1.5 text-white/70 overflow-hidden">
           <span className="font-bold text-sky-400 shrink-0">Fixtures:</span>
-          <span className="truncate animate-pulse text-[10px] text-white/80">🏏 IND vs AUS Live • ⚽ RM vs BARC</span>
+          <span className="truncate animate-pulse text-[10px] text-white/80">IND vs AUS Live • RM vs BARC</span>
         </div>
 
         <nav className="mt-4 space-y-1 flex-1">
@@ -1228,7 +1228,7 @@ function CreateModal({
     }
     const coinsIn = f.deposit.trim() === "" ? 0 : Number(f.deposit);
     if (!Number.isInteger(coinsIn) || coinsIn < 0) return setErr("Deposit must be a whole number of coins");
-    if (coinsIn > 0 && !isSuper && coinsIn > myCoins) return setErr(`You only have 🪙 ${myCoins.toLocaleString("en-IN")} — deposit that or less`);
+    if (coinsIn > 0 && !isSuper && coinsIn > myCoins) return setErr(`You only have ₹ ${myCoins.toLocaleString("en-IN")} — deposit that or less`);
     setBusy(true);
     try {
       const acc = await createAccount({
@@ -1291,11 +1291,11 @@ function CreateModal({
             {staff && <div className="flex justify-between"><span className="text-white/60">Partnership</span><span>{f.partnershipName} ({f.userPart}%)</span></div>}
             <div className="flex justify-between"><span className="text-white/60">Coins</span>
               <span className={dep?.error ? "text-rose-300" : "text-gold-300 font-semibold"}>
-                {!dep ? "🪙 0" : dep.error ? "Not deposited" : `🪙 ${(dep.balance ?? dep.coins).toLocaleString("en-IN")}`}
+                {!dep ? "₹ 0" : dep.error ? "Not deposited" : `₹ ${(dep.balance ?? dep.coins).toLocaleString("en-IN")}`}
               </span>
             </div>
           </div>
-          {dep && !dep.error && <div className="text-xs text-emerald-300/90 mt-2">✓ 🪙 {dep.coins.toLocaleString("en-IN")} deposited to {done.name}. It is in their statement and yours.</div>}
+          {dep && !dep.error && <div className="text-xs text-emerald-300/90 mt-2">✓ ₹ {dep.coins.toLocaleString("en-IN")} deposited to {done.name}. It is in their statement and yours.</div>}
           {access?.saved != null && <div className="text-xs text-emerald-300/90 mt-2">✓ {access.saved} game{access.saved === 1 ? "" : "s"} switched off for {done.name}{staff ? " and everyone under them" : ""}.</div>}
           {access?.error && <div className="text-xs text-rose-300 mt-2">Game access wasn&apos;t saved: {access.error}. Set it from their details card → Games.</div>}
           {dep?.error && <div className="text-xs text-rose-300 mt-2">The ID was created, but the deposit didn&apos;t go through: {dep.error}. Use the D button in the list to deposit.</div>}
@@ -1352,7 +1352,7 @@ function CreateModal({
 
           <label className="block text-xs text-white/60">Deposit coins <span className="text-white/40">(optional • credited as soon as the ID is created)</span>
             <input type="number" inputMode="numeric" min={0} value={f.deposit} onChange={(e) => set("deposit", e.target.value.replace(/[^\d]/g, ""))} placeholder="0" className={`${inputCls} mt-1`} />
-            <span className="block text-[11px] text-white/40 mt-1">{isSuper ? "Super Admin: coins are minted for the new ID." : `From your balance: 🪙 ${myCoins.toLocaleString("en-IN")}`}</span>
+            <span className="block text-[11px] text-white/40 mt-1">{isSuper ? "Super Admin: coins are minted for the new ID." : `From your balance: ₹ ${myCoins.toLocaleString("en-IN")}`}</span>
           </label>
 
           <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
@@ -1396,7 +1396,7 @@ function CreateModal({
           )}
 
           {err && <div className="text-xs text-rose-300">{err}</div>}
-          <button type="submit" disabled={busy} className="btn-green w-full py-2.5 rounded-xl text-sm !mt-5">{busy ? "Creating…" : Number(f.deposit) > 0 ? `Create ${ROLE_LABEL[role]} & deposit 🪙 ${Number(f.deposit).toLocaleString("en-IN")}` : `Create ${ROLE_LABEL[role]}`}</button>
+          <button type="submit" disabled={busy} className="btn-green w-full py-2.5 rounded-xl text-sm !mt-5">{busy ? "Creating…" : Number(f.deposit) > 0 ? `Create ${ROLE_LABEL[role]} & deposit ₹ ${Number(f.deposit).toLocaleString("en-IN")}` : `Create ${ROLE_LABEL[role]}`}</button>
         </form>
       )}
     </Modal>

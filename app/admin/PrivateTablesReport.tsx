@@ -105,14 +105,14 @@ export function PrivateTablesReport({ bounds, reloadKey, exportToCSV, fmtDate }:
             <button key={g} onClick={() => setGame(game === g ? "all" : g)} className={`text-left rounded-xl border p-3 transition ${game === g ? "border-sky-400/50 bg-sky-500/10" : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"}`}>
               <div className="text-[11px] text-white/55">{GAME_NAME[g]}</div>
               <div className="text-sm font-bold text-white mt-0.5">{tableCounts.get(g) ?? 0} table{(tableCounts.get(g) ?? 0) === 1 ? "" : "s"}</div>
-              <div className="text-[11px] text-emerald-300 font-mono mt-0.5">Fee 🪙 {n(s?.fee ?? 0)}</div>
+              <div className="text-[11px] text-emerald-300 font-mono mt-0.5">Fee ₹ {n(s?.fee ?? 0)}</div>
             </button>
           );
         })}
         <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3">
           <div className="text-[11px] text-white/55">All private tables</div>
           <div className="text-sm font-bold text-white mt-0.5">{tables?.length ?? 0} tables • {summary.total.rounds} rounds</div>
-          <div className="text-[11px] text-emerald-300 font-mono mt-0.5">Fee 🪙 {n(summary.total.fee)} ({pct(summary.total.fee, summary.total.stake_in)})</div>
+          <div className="text-[11px] text-emerald-300 font-mono mt-0.5">Fee ₹ {n(summary.total.fee)} ({pct(summary.total.fee, summary.total.stake_in)})</div>
         </div>
       </div>
 
@@ -188,7 +188,7 @@ export function PrivateTablesReport({ bounds, reloadKey, exportToCSV, fmtDate }:
             </tbody>
           </table>
           <div className="px-3 py-2 text-[11px] text-white/40 border-t border-white/10">
-            In: 🪙 {n(shownTxns.reduce((t, r) => t + (Number(r.amount) < 0 ? -Number(r.amount) : 0), 0))} • Out: 🪙 {n(shownTxns.reduce((t, r) => t + (Number(r.amount) > 0 ? Number(r.amount) : 0), 0))} • {shownTxns.length} lines
+            In: ₹ {n(shownTxns.reduce((t, r) => t + (Number(r.amount) < 0 ? -Number(r.amount) : 0), 0))} • Out: ₹ {n(shownTxns.reduce((t, r) => t + (Number(r.amount) > 0 ? Number(r.amount) : 0), 0))} • {shownTxns.length} lines
           </div>
         </div>
       )}

@@ -132,7 +132,7 @@ export function ownerOptions(accounts: Account[], me: Account, role: Role): Acco
 }
 
 export const fmtPhone = (p: string | null) => (p ? `${p.slice(0, 5)} ${p.slice(5)}` : "—");
-export const coins = (n: number) => `🪙 ${Math.round(n).toLocaleString("en-IN")}`;
+export const coins = (n: number) => `₹ ${Math.round(n).toLocaleString("en-IN")}`;
 
 /** Change the signed-in user's own password (old password required). */
 export async function changeMyPassword(oldPassword: string, newPassword: string): Promise<void> {
