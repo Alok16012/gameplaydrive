@@ -13,7 +13,7 @@ let channelSeq = 0;
 const uniqueChannel = (base: string) => `${base}-${++channelSeq}-${Math.random().toString(36).slice(2, 8)}`;
 
 /** Live red badge on the Payment Requests tab showing pending Deposit & Withdrawal counts. */
-export function PaymentRequestsBadge() {
+export function PaymentRequestsBadge({ type }: { type?: "deposit" | "withdraw" }) {
   const [counts, setCounts] = useState<{ deposit: number; withdraw: number }>({ deposit: 0, withdraw: 0 });
 
   const loadCounts = useCallback(async () => {
@@ -53,7 +53,7 @@ export function PaymentRequestsBadge() {
     };
   }, [loadCounts]);
 
-  const total = counts.deposit + counts.withdraw;
+  const total = type === "deposit" ? counts.deposit : type === "withdraw" ? counts.withdraw : counts.deposit + counts.withdraw;
   if (total <= 0) return null;
 
   return (
@@ -66,12 +66,16 @@ export function PaymentRequestsBadge() {
   );
 }
 
-export function PaymentRequestsView({ me, onReload }: { me: any; onReload?: () => void }) {
+export function PaymentRequestsView({ me, onReload, initialFilter = "all" }: { me: any; onReload?: () => void; initialFilter?: "all" | "deposit" | "withdraw" }) {
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "deposit" | "withdraw">("all");
+  const [filter, setFilter] = useState<"all" | "deposit" | "withdraw">(initialFilter);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    setFilter(initialFilter);
+  }, [initialFilter]);
 
   const loadRequests = useCallback(async () => {
     const { data, error } = await supabase()

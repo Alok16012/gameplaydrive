@@ -7,7 +7,7 @@ import { useAutoUpdate } from "../lib/autoUpdate";
 import { claimSession, ensureSessionTag, useSingleSession } from "../lib/singleSession";
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowDownLeft, BarChart3, Bell, Gauge, Ban, Bot as BotIcon, Briefcase, Check, ChevronDown, Copy, Eye, Pencil, Percent, QrCode, RefreshCw, ChevronRight, ClipboardList, Coins, Crown, Gamepad2, KeyRound, LayoutDashboard, LogOut, MessageCircle, Network, RotateCcw, Search, Sliders, Snowflake, Sparkles, Trash2, Trophy, UserPlus, Users, X,
+  ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Ban, BarChart3, Bell, Bot as BotIcon, Briefcase, Check, ChevronDown, Copy, Eye, FileText, Gauge, Pencil, Percent, QrCode, RefreshCw, ChevronRight, ClipboardList, Coins, Crown, Gamepad2, History, KeyRound, LayoutDashboard, Lock, LogOut, Menu, MessageCircle, Network, RotateCcw, Search, ShieldAlert, ShieldCheck, Sliders, Snowflake, Sparkles, Settings, Trash2, TrendingUp, Trophy, UserCheck, UserPlus, Users, Wallet, X, Activity,
 } from "lucide-react";
 import { GAMES, type GameId } from "../lib/data";
 import { GameIcon } from "../components/GameArt";
@@ -21,22 +21,50 @@ import { AgentPaymentView } from "./AgentPaymentView";
 import { PaymentRequestsBadge, PaymentRequestsView } from "./PaymentRequestsView";
 import { OutcomeControlView } from "./OutcomeControlView";
 import { UserDetailsModal } from "./UserDetailsModal";
-import { ReportsView, type ReportSubTab, REPORT_TABS_LIST } from "./ReportsView";
+import { ReportsView, type ReportSubTab } from "./ReportsView";
 import { RtpView, RTP } from "./RtpView";
 import { GameAccessPicker, loadGameAccess, saveGameAccess } from "./GameAccess";
 import { ChangePasswordModal, ForceChangePasswordModal, ResetSubordinatePasswordModal } from "../components/ChangePasswordModal";
+import {
+  type AdminCtx,
+  type AdminPermissionsConfig,
+  type AdminSection,
+  type NavGroup,
+  resolvePermissions,
+} from "./adminTypes";
+import { AdminDashboard } from "./AdminDashboard";
+import { BalanceAdjustmentsView, WalletTransactionsView } from "./WalletViews";
+import { CommissionView } from "./CommissionView";
+import {
+  GameManagementView,
+  GameSettingsView,
+  LiveGamesView,
+  PermissionsView,
+  PrivateTablesPageView,
+  SystemSettingsView,
+} from "./SecurityAndSettingsViews";
 
 // Admin console, backed by Supabase. Super Admin creates admins, agents and players and is the only account
 // that can create coins; Admin creates agents and players; Agent creates players. Everyone sees only their own
 // downline (row-level security) and every change is written to the audit log by the database.
 
-type Section = "dashboard" | "alerts" | "outcome" | "cricket" | "requests" | "payment" | "admins" | "agents" | "players" | "bots" | "network" | "reports" | "config" | "rtp" | "jili" | "whatsapp" | "audit";
+type Section = AdminSection;
+
+interface NavItem {
+  id: AdminSection;
+  group: NavGroup;
+  label: string;
+  icon: React.ReactNode;
+  roles: Role[];
+}
+
+const NAV_GROUPS: NavGroup[] = ["MAIN", "WALLET", "GAMES", "REPORTS", "SECURITY", "SETTINGS"];
 
 export default function AdminApp() {
   const { me, accounts, reload } = useAccounts();
-  const [sec, setSec] = useState<Section>("dashboard");
-  const [reportTab, setReportTab] = useState<ReportSubTab>("account_statement");
-  const [reportsOpen, setReportsOpen] = useState(true);
+  const [sec, setSec] = useState<AdminSection>("dashboard");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [permCfg, setPermCfg] = useState<AdminPermissionsConfig | null>(null);
   const [detailsForGlobal, setDetailsForGlobal] = useState<Account | null>(null);
   const [forceChangePw, setForceChangePw] = useState(false);
   const [changeMyPwOpen, setChangeMyPwOpen] = useState(false);
@@ -48,6 +76,16 @@ export default function AdminApp() {
     }
   }, [me?.mustChangePassword]);
 
+  useEffect(() => {
+    if (!me || me.role === "player") return;
+    apiFetch("/api/admin-settings")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.permissions) setPermCfg(d.permissions);
+      })
+      .catch(() => {});
+  }, [me?.id, me?.role]);
+
   // Record this console session's IP for the same-IP alerts.
   useEffect(() => {
     if (me?.id && me.role !== "player") { recordLogin(); ensureSessionTag("staff"); }
@@ -56,173 +94,260 @@ export default function AdminApp() {
   // One device per account: signed in elsewhere → this console signs out.
   useSingleSession("staff", !!me && me.role !== "player", () => supabase().auth.signOut({ scope: "local" })); // this device only
 
-  if (me === undefined) return <div className="min-h-dvh bg-[#070b22]" />;
+  if (me === undefined) return <div className="min-h-screen bg-[#060b1d]" />;
   if (!me || me.role === "player" || me.status !== "Active") return <AdminLogin blocked={me ? (me.role === "player" ? "player" : "frozen") : null} />;
 
-  const all: { id: Section; label: string; icon: React.ReactNode; roles: Role[] }[] = [
-    { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} />, roles: ["superadmin", "admin", "agent"] },
-    { id: "alerts", label: "Alerts", icon: <Bell size={18} />, roles: ["superadmin", "admin", "agent"] },
-    { id: "outcome", label: "Win / Loss Control", icon: <Sliders size={18} />, roles: ["superadmin"] },
-    { id: "requests", label: "Payment Requests", icon: <ArrowDownLeft size={18} />, roles: ["superadmin", "admin", "agent"] },
-    { id: "payment", label: "UPI & QR Code", icon: <QrCode size={18} />, roles: ["superadmin", "admin", "agent"] },
-    { id: "whatsapp", label: "Contact for ID (WhatsApp)", icon: <MessageCircle size={18} className="text-[#25d366]" />, roles: ["superadmin", "admin"] },
-    { id: "admins", label: "Admins", icon: <Crown size={18} />, roles: ["superadmin"] },
-    { id: "agents", label: "Agents", icon: <Briefcase size={18} />, roles: ["superadmin", "admin"] },
-    { id: "players", label: "Players", icon: <Users size={18} />, roles: ["superadmin", "admin", "agent"] },
-    { id: "bots", label: "Bots", icon: <BotIcon size={18} />, roles: ["superadmin"] },
-    { id: "network", label: "Network", icon: <Network size={18} />, roles: ["superadmin", "admin"] },
-    { id: "config", label: "Game Config", icon: <Gamepad2 size={18} />, roles: ["superadmin"] },
-    { id: "rtp", label: "RTP", icon: <Percent size={18} />, roles: ["superadmin"] },
-    { id: "jili", label: "JILI Games", icon: <Gamepad2 size={18} />, roles: ["superadmin"] },
-    { id: "reports", label: "Reports", icon: <BarChart3 size={18} />, roles: ["superadmin", "admin", "agent"] },
-    { id: "audit", label: "Audit Log", icon: <ClipboardList size={18} />, roles: ["superadmin", "admin", "agent"] },
+  const permissions = resolvePermissions(me, permCfg);
+
+  const all: NavItem[] = [
+    // MAIN
+    { id: "dashboard", group: "MAIN", label: "Dashboard", icon: <LayoutDashboard size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "players", group: "MAIN", label: "Players", icon: <Users size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "staff", group: "MAIN", label: "Admin & Agents", icon: <Briefcase size={17} />, roles: ["superadmin", "admin"] },
+
+    // WALLET
+    { id: "deposits", group: "WALLET", label: "Deposits", icon: <ArrowDownLeft size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "withdrawals", group: "WALLET", label: "Withdrawals", icon: <ArrowUpRight size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "wallet_txns", group: "WALLET", label: "Wallet Transactions", icon: <Wallet size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "balance_adjustments", group: "WALLET", label: "Balance Adjustments", icon: <ArrowLeftRight size={17} />, roles: ["superadmin", "admin", "agent"] },
+
+    // GAMES
+    { id: "game_management", group: "GAMES", label: "Game Management", icon: <Gamepad2 size={17} />, roles: ["superadmin"] },
+    { id: "live_games", group: "GAMES", label: "Live Games", icon: <Activity size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "game_history", group: "GAMES", label: "Game History", icon: <History size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "current_bets", group: "GAMES", label: "Current Bets", icon: <Coins size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "private_tables", group: "GAMES", label: "Private Tables", icon: <Trophy size={17} />, roles: ["superadmin", "admin", "agent"] },
+
+    // REPORTS
+    { id: "report_statement", group: "REPORTS", label: "Account Statement", icon: <FileText size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "report_pl", group: "REPORTS", label: "Profit & Loss", icon: <TrendingUp size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "report_player_wl", group: "REPORTS", label: "Player Win/Loss", icon: <UserCheck size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "report_turnover", group: "REPORTS", label: "Turnover", icon: <BarChart3 size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "report_commission", group: "REPORTS", label: "Commission Statement", icon: <Percent size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "report_agent", group: "REPORTS", label: "Agent Reports", icon: <Briefcase size={17} />, roles: ["superadmin", "admin"] },
+    { id: "report_game", group: "REPORTS", label: "Game Reports", icon: <Gamepad2 size={17} />, roles: ["superadmin", "admin", "agent"] },
+
+    // SECURITY
+    { id: "sec_restrictions", group: "SECURITY", label: "Account Restrictions", icon: <Lock size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "sec_logins", group: "SECURITY", label: "Login History", icon: <ShieldCheck size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "sec_audit", group: "SECURITY", label: "Admin Activity Logs", icon: <ClipboardList size={17} />, roles: ["superadmin", "admin", "agent"] },
+    { id: "sec_alerts", group: "SECURITY", label: "Risk Alerts", icon: <ShieldAlert size={17} />, roles: ["superadmin", "admin", "agent"] },
+
+    // SETTINGS
+    { id: "set_games", group: "SETTINGS", label: "Game Settings", icon: <Sliders size={17} />, roles: ["superadmin"] },
+    { id: "set_commission", group: "SETTINGS", label: "Commission Settings", icon: <Percent size={17} />, roles: ["superadmin", "admin"] },
+    { id: "set_permissions", group: "SETTINGS", label: "Permissions", icon: <KeyRound size={17} />, roles: ["superadmin"] },
+    { id: "set_system", group: "SETTINGS", label: "System Settings", icon: <Settings size={17} />, roles: ["superadmin", "admin", "agent"] },
   ];
+
   const nav = all.filter((n) => n.roles.includes(me.role));
   const logout = () => supabase().auth.signOut();
   const ctx: Ctx = { me, accounts, reload };
+  const adminCtx: AdminCtx = {
+    me,
+    accounts,
+    reload,
+    go: (s) => {
+      setSec(s);
+      setMobileMenuOpen(false);
+      if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    permissions,
+    onOpenDetails: (u) => setDetailsForGlobal(u),
+  };
+
+  const renderBadge = (id: AdminSection) => {
+    if (id === "sec_alerts") return <AlertsBadge me={me} />;
+    if (id === "deposits") return <PaymentRequestsBadge type="deposit" />;
+    if (id === "withdrawals") return <PaymentRequestsBadge type="withdraw" />;
+    return null;
+  };
+
+  const renderNavGroups = (onPick?: () => void) => (
+    <div className="space-y-5">
+      {NAV_GROUPS.map((grp) => {
+        const items = nav.filter((n) => n.group === grp);
+        if (items.length === 0) return null;
+        return (
+          <div key={grp}>
+            <div className="px-3 mb-1.5 text-[11px] font-bold tracking-wider uppercase text-blue-300/60">
+              {grp}
+            </div>
+            <div className="space-y-0.5">
+              {items.map((n) => {
+                const active = sec === n.id;
+                return (
+                  <button
+                    key={n.id}
+                    onClick={() => {
+                      setSec(n.id);
+                      onPick?.();
+                      if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13.5px] transition ${
+                      active
+                        ? "bg-blue-600/25 text-white font-semibold border border-blue-400/35 shadow-sm"
+                        : "text-slate-300/80 hover:text-white hover:bg-white/[0.05] border border-transparent"
+                    }`}
+                  >
+                    <span className={active ? "text-blue-400" : "text-slate-400"}>{n.icon}</span>
+                    <span className="truncate flex-1 text-left">{n.label}</span>
+                    {renderBadge(n.id)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
-    <div className="min-h-dvh bg-[#070b22] text-white flex overflow-x-hidden">
-      <aside className="hidden lg:flex w-64 shrink-0 flex-col border-r border-white/5 bg-[#0a0f2c] p-4 sticky top-0 h-dvh overflow-y-auto">
-        <Brand role={me.role} />
-
-        {/* Upcoming Fixtures ticker matching exchange panel */}
-        <div className="mt-4 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/5 text-[11px] flex items-center gap-1.5 text-white/70 overflow-hidden">
-          <span className="font-bold text-sky-400 shrink-0">Fixtures:</span>
-          <span className="truncate animate-pulse text-[10px] text-white/80">IND vs AUS Live • RM vs BARC</span>
+    <div className="min-h-screen bg-[#060b1d] text-white">
+      {/* Fixed Desktop Sidebar — independent scroll, main content uses native window scroll */}
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-72 flex-col border-r border-blue-400/15 bg-[#0a1026] z-30">
+        <div className="p-4 border-b border-blue-400/10 shrink-0">
+          <Brand role={me.role} />
         </div>
 
-        <nav className="mt-4 space-y-1 flex-1">
-          {nav.map((n) => {
-            if (n.id === "reports") {
-              return (
-                <div key={n.id} className="space-y-0.5">
-                  <button
-                    onClick={() => {
-                      setReportsOpen(!reportsOpen);
-                      setSec("reports");
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition ${sec === "reports"
-                        ? "bg-neon-400/15 text-neon-400 font-medium"
-                        : "text-white/70 hover:bg-white/5"
-                      }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      {n.icon}
-                      {n.label}
-                    </span>
-                    <ChevronDown
-                      size={14}
-                      className={`transition-transform duration-200 ${reportsOpen ? "rotate-180" : ""}`}
-                    />
-                  </button>
-
-                  {reportsOpen && (
-                    <div className="ml-3 pl-2.5 border-l border-white/10 space-y-0.5 my-1 max-h-[300px] overflow-y-auto no-scrollbar">
-                      {REPORT_TABS_LIST.map((sub) => (
-                        <button
-                          key={sub.id}
-                          onClick={() => {
-                            setSec("reports");
-                            setReportTab(sub.id);
-                          }}
-                          className={`w-full text-left py-1.5 px-2 rounded-lg text-[12px] flex items-center gap-2 transition ${sec === "reports" && reportTab === sub.id
-                              ? "text-sky-300 font-semibold bg-sky-500/15"
-                              : "text-white/60 hover:text-white hover:bg-white/5"
-                            }`}
-                        >
-                          <span className="shrink-0 text-white/40">{sub.icon}</span>
-                          <span className="truncate">{sub.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            }
-            return (
-              <button
-                key={n.id}
-                onClick={() => setSec(n.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm ${sec === n.id ? "bg-neon-400/15 text-neon-400 font-medium" : "text-white/70 hover:bg-white/5"
-                  }`}
-              >
-                {n.icon}{n.label}{n.id === "alerts" && <AlertsBadge me={me} />}{n.id === "requests" && <PaymentRequestsBadge />}
-              </button>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto px-3 py-4">
+          {renderNavGroups()}
         </nav>
-        <div className="rounded-xl bg-white/5 px-3 py-2.5 mb-2 mt-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-sm font-medium truncate">{me.name}</div>
+
+        <div className="p-3 border-t border-blue-400/10 bg-[#080d20] shrink-0 space-y-1.5">
+          <div className="rounded-xl bg-[#0e1738] border border-blue-400/15 px-3 py-2.5">
+            <div className="text-sm font-semibold text-white truncate">{me.name}</div>
+            <div className="text-[11px] text-slate-400">{ROLE_LABEL[me.role]} • {me.code}</div>
+            <div className="text-xs font-semibold text-emerald-400 mt-1">
+              {me.role === "superadmin" ? "Super Admin Wallet" : coins(me.coins)}
+            </div>
           </div>
-          <div className="text-[11px] text-white/50">{ROLE_LABEL[me.role]} • {me.code}</div>
-          <div className="text-xs text-gold-300 mt-1">{me.role === "superadmin" ? "Creates coins" : coins(me.coins)}</div>
+          <button
+            onClick={() => setChangeMyPwOpen(true)}
+            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:text-white hover:bg-white/5 rounded-xl transition w-full"
+          >
+            <KeyRound size={15} /> Change Password
+          </button>
+          <button
+            onClick={logout}
+            className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-rose-300/85 hover:text-rose-200 hover:bg-rose-500/10 rounded-xl transition w-full"
+          >
+            <LogOut size={15} /> Logout
+          </button>
         </div>
-        <button
-          onClick={() => setChangeMyPwOpen(true)}
-          className="flex items-center gap-3 px-3 py-2 text-sm text-white/70 hover:text-white hover:bg-white/5 rounded-xl transition w-full"
-        >
-          <KeyRound size={18} />Change Password
-        </button>
-        <button onClick={logout} className="flex items-center gap-3 px-3 py-2 text-sm text-white/60 hover:text-white hover:bg-white/5 rounded-xl transition w-full">
-          <LogOut size={18} />Logout
-        </button>
       </aside>
 
-      <main className="flex-1 min-w-0">
-        <div className="lg:hidden sticky top-0 z-10 bg-[#0a0f2c]/95 backdrop-blur border-b border-white/5">
-          <div className="px-4 pt-4 flex items-center justify-between">
-            <Brand role={me.role} />
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setChangeMyPwOpen(true)}
-                className="p-1.5 rounded-lg bg-white/5 text-white/70 hover:text-white"
-                title="Change Password"
-              >
-                <KeyRound size={18} />
+      {/* Mobile Header + Slide-over Navigation Drawer */}
+      <header className="lg:hidden sticky top-0 z-30 bg-[#0a1026]/95 backdrop-blur border-b border-blue-400/15 px-4 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open menu"
+            className="p-2 rounded-xl bg-blue-500/15 text-blue-200 border border-blue-400/25 shrink-0"
+          >
+            <Menu size={20} />
+          </button>
+          <Brand role={me.role} />
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => setChangeMyPwOpen(true)}
+            className="p-2 rounded-xl bg-white/5 text-slate-300 hover:text-white"
+            title="Change Password"
+          >
+            <KeyRound size={18} />
+          </button>
+          <button
+            onClick={logout}
+            aria-label="Logout"
+            className="p-2 rounded-xl bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+          >
+            <LogOut size={18} />
+          </button>
+        </div>
+      </header>
+
+      {mobileMenuOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)} />
+          <div className="relative w-72 max-w-[85vw] bg-[#0a1026] border-r border-blue-400/20 flex flex-col h-full z-10">
+            <div className="p-4 border-b border-blue-400/15 flex items-center justify-between">
+              <Brand role={me.role} />
+              <button onClick={() => setMobileMenuOpen(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-white">
+                <X size={20} />
               </button>
-              <button onClick={logout} aria-label="Logout"><LogOut size={18} /></button>
             </div>
-          </div>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 py-3">
-            {nav.map((n) => (
-              <button key={n.id} onClick={() => setSec(n.id)} className={`pill px-3 py-1.5 text-xs whitespace-nowrap flex items-center gap-1.5 ${sec === n.id ? "btn-green" : "bg-white/5"}`}>{n.label}{n.id === "alerts" && <AlertsBadge me={me} />}{n.id === "requests" && <PaymentRequestsBadge />}</button>
-            ))}
+            <div className="flex-1 overflow-y-auto px-3 py-4">
+              {renderNavGroups(() => setMobileMenuOpen(false))}
+            </div>
           </div>
         </div>
-        <div className="p-4 lg:p-8 max-w-6xl">
-          {/* One section crashing shows a message here; the menu stays, so the rest of the console is still usable. */}
+      )}
+
+      {/* Main Content Area — natural document flow, zero nested scrollbars */}
+      <main className="lg:pl-72 min-w-0">
+        <div className="p-4 sm:p-6 lg:p-8 pb-20 max-w-7xl mx-auto">
           <ScreenBoundary key={sec} where={`admin:${sec}`} note="This section hit an error. Reload, or open another section." inline>
-          {sec === "dashboard" && <Dashboard {...ctx} go={setSec} />}
-          {sec === "alerts" && <AlertsView me={me} />}
-          {sec === "outcome" && <OutcomeControlView me={me} accounts={accounts} />}
-          {sec === "requests" && <PaymentRequestsView me={me} onReload={reload} />}
-          {sec === "payment" && <AgentPaymentView me={me} />}
-          {sec === "admins" && <AccountsView key="admin" role="admin" {...ctx} />}
-          {sec === "agents" && <AccountsView key="agent" role="agent" {...ctx} />}
-          {sec === "players" && <AccountsView key="player" role="player" {...ctx} />}
-          {sec === "bots" && <BotsView />}
-          {sec === "network" && <NetworkView {...ctx} />}
-          {sec === "config" && <ConfigView />}
-          {sec === "rtp" && <RtpView />}
-          {sec === "jili" && <JiliAdmin />}
-          {sec === "whatsapp" && (
-            <div className="space-y-6 max-w-4xl">
-              <SupportCard me={me} />
-            </div>
-          )}
-          {sec === "reports" && (
-            <ReportsView
-              me={me}
-              accounts={accounts}
-              reload={reload}
-              initialTab={reportTab}
-              onOpenDetails={(u) => setDetailsForGlobal(u)}
-            />
-          )}
-          {sec === "audit" && <AuditView {...ctx} />}
-        </ScreenBoundary>
+            {/* MAIN */}
+            {sec === "dashboard" && <AdminDashboard {...adminCtx} />}
+            {sec === "players" && <AccountsView key="player" role="player" {...ctx} />}
+            {sec === "staff" && <StaffHubView {...ctx} />}
+
+            {/* WALLET */}
+            {sec === "deposits" && <PaymentRequestsView me={me} onReload={reload} initialFilter="deposit" />}
+            {sec === "withdrawals" && <PaymentRequestsView me={me} onReload={reload} initialFilter="withdraw" />}
+            {sec === "wallet_txns" && <WalletTransactionsView {...adminCtx} />}
+            {sec === "balance_adjustments" && <BalanceAdjustmentsView {...adminCtx} />}
+
+            {/* GAMES */}
+            {sec === "game_management" && <GameManagementView {...adminCtx} configSlot={<ConfigView />} />}
+            {sec === "live_games" && <LiveGamesView {...adminCtx} botsSlot={<BotsView />} />}
+            {sec === "game_history" && (
+              <ReportsView me={me} accounts={accounts} reload={reload} initialTab="live_casino_result" hideTabs titleOverride="Game History & Results" onOpenDetails={(u) => setDetailsForGlobal(u)} />
+            )}
+            {sec === "current_bets" && (
+              <ReportsView me={me} accounts={accounts} reload={reload} initialTab="current_bets" hideTabs titleOverride="Current Bets" onOpenDetails={(u) => setDetailsForGlobal(u)} />
+            )}
+            {sec === "private_tables" && <PrivateTablesPageView />}
+
+            {/* REPORTS */}
+            {sec === "report_statement" && (
+              <ReportsView me={me} accounts={accounts} reload={reload} initialTab="account_statement" hideTabs titleOverride="Account Statement" onOpenDetails={(u) => setDetailsForGlobal(u)} />
+            )}
+            {sec === "report_pl" && (
+              <ReportsView me={me} accounts={accounts} reload={reload} initialTab="total_profit_loss" hideTabs titleOverride="Profit & Loss" onOpenDetails={(u) => setDetailsForGlobal(u)} />
+            )}
+            {sec === "report_player_wl" && (
+              <ReportsView me={me} accounts={accounts} reload={reload} initialTab="user_win_loss" hideTabs titleOverride="Player Win / Loss" onOpenDetails={(u) => setDetailsForGlobal(u)} />
+            )}
+            {sec === "report_turnover" && (
+              <ReportsView me={me} accounts={accounts} reload={reload} initialTab="turnover" hideTabs titleOverride="Turnover Report" onOpenDetails={(u) => setDetailsForGlobal(u)} />
+            )}
+            {sec === "report_commission" && <CommissionView {...adminCtx} mode="statement" />}
+            {sec === "report_agent" && (
+              <ReportsView me={me} accounts={accounts} reload={reload} initialTab="party_win_loss" hideTabs titleOverride="Agent Reports" onOpenDetails={(u) => setDetailsForGlobal(u)} />
+            )}
+            {sec === "report_game" && (
+              <ReportsView me={me} accounts={accounts} reload={reload} initialTab="sportbook_report" hideTabs titleOverride="Game Reports" onOpenDetails={(u) => setDetailsForGlobal(u)} />
+            )}
+
+            {/* SECURITY */}
+            {sec === "sec_restrictions" && (
+              <ReportsView me={me} accounts={accounts} reload={reload} initialTab="general_lock" hideTabs titleOverride="Account Restrictions" onOpenDetails={(u) => setDetailsForGlobal(u)} />
+            )}
+            {sec === "sec_logins" && (
+              <ReportsView me={me} accounts={accounts} reload={reload} initialTab="user_auth" hideTabs titleOverride="Login History" onOpenDetails={(u) => setDetailsForGlobal(u)} />
+            )}
+            {sec === "sec_audit" && <AuditView {...ctx} />}
+            {sec === "sec_alerts" && <AlertsView me={me} />}
+
+            {/* SETTINGS */}
+            {sec === "set_games" && <GameSettingsView {...adminCtx} configSlot={<ConfigView />} />}
+            {sec === "set_commission" && <CommissionView {...adminCtx} mode="settings" />}
+            {sec === "set_permissions" && <PermissionsView {...adminCtx} onPermissionsSaved={(c) => setPermCfg(c)} />}
+            {sec === "set_system" && <SystemSettingsView {...adminCtx} />}
+          </ScreenBoundary>
         </div>
       </main>
 
@@ -314,94 +439,43 @@ const STATES = ["Maharashtra", "Karnataka", "Delhi", "Tamil Nadu", "Punjab", "Gu
 /** Accounts visible to `me` (row-level security already limits the list to its downline). */
 const scopeOf = (accounts: Account[], me: Account) => accounts.filter((a) => a.id !== me.id);
 
-function Dashboard({ me, accounts, go }: Ctx & { go: (s: Section) => void }) {
-  const scope = scopeOf(accounts, me);
-  const players = scope.filter((a) => a.role === "player");
-  const byId = new Map(accounts.map((a) => [a.id, a]));
-  const recent = [...players].reverse().slice(0, 6);
-  const cards: { l: string; v: string; d: string; s?: Section; show: boolean }[] = [
-    { l: "Admins", v: String(scope.filter((a) => a.role === "admin").length), d: "in your network", s: "admins", show: me.role === "superadmin" },
-    { l: "Agents", v: String(scope.filter((a) => a.role === "agent").length), d: `${scope.filter((a) => a.role === "agent" && a.status === "Frozen").length} frozen`, s: "agents", show: me.role !== "agent" },
-    { l: "Players", v: String(players.length), d: `${players.filter((p) => p.status === "Active").length} active`, s: "players", show: true },
-    { l: "Coins with players", v: coins(players.reduce((t, p) => t + p.coins, 0)), d: "current balances", show: true },
-    { l: "Coins with staff", v: coins(scope.filter((a) => a.role !== "player").reduce((t, p) => t + p.coins, 0)), d: "admins & agents", show: me.role !== "agent" },
-    { l: "Your coins", v: me.role === "superadmin" ? "∞" : coins(me.coins), d: me.role === "superadmin" ? "you create coins" : "available to hand out", show: true },
-  ];
+function StaffHubView(ctx: Ctx) {
+  const [tab, setTab] = useState<"admins" | "agents" | "network">(ctx.me.role === "superadmin" ? "admins" : "agents");
   return (
-    <>
-      <Title t={`Welcome, ${me.name}`} s={me.role === "superadmin" ? "Your whole network" : me.role === "admin" ? "Your agents and their players" : "Players you manage"} />
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-        {cards.filter((c) => c.show).map((c) => (
-          <button key={c.l} disabled={!c.s} onClick={() => c.s && go(c.s)} className="card p-4 text-left enabled:hover:bg-white/[.07]">
-            <div className="text-[11px] text-white/50">{c.l}</div>
-            <div className="text-xl lg:text-2xl font-semibold mt-1">{c.v}</div>
-            <div className="text-[11px] text-white/50 mt-0.5">{c.d}</div>
-          </button>
-        ))}
-      </div>
-      <div className="card p-5 mt-4">
-        <div className="flex items-center justify-between">
-          <div className="font-medium">Latest players</div>
-          <button onClick={() => go("players")} className="text-xs text-neon-400">View all</button>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-blue-400/15">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-white">Admin &amp; Agents</h1>
+          <p className="text-sm text-slate-300/75 mt-1">Create accounts, assign games, manage balances, and inspect your downline tree.</p>
         </div>
-        <div className="mt-3 divide-y divide-white/5">
-          {recent.map((p) => (
-            <div key={p.id} className="flex items-center justify-between py-2.5 text-sm">
-              <div><div className="font-medium">{p.name}</div><div className="text-[11px] text-white/50">{p.code} • via {byId.get(p.parentId ?? "")?.name ?? "—"}</div></div>
-              <div className="flex items-center gap-3"><span className="text-xs text-gold-300 tabular-nums">{coins(p.coins)}</span><Pill tone={p.status === "Active" ? "green" : "red"}>{p.status}</Pill></div>
-            </div>
-          ))}
-          {recent.length === 0 && <div className="text-sm text-white/50 py-4">No players yet. Create one from the Players tab.</div>}
-        </div>
-      </div>
-
-      <div className="card p-5 mt-4 bg-gradient-to-r from-neon-500/10 via-neon-400/5 to-transparent border border-neon-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-neon-400/20 text-neon-400 grid place-items-center shrink-0 shadow-lg">
-            <QrCode size={24} />
-          </div>
-          <div>
-            <div className="font-semibold text-sm text-white">Player Deposit UPI &amp; QR Code</div>
-            <div className="text-xs text-white/60 mt-0.5">
-              Set up your UPI ID and QR code so your players can pay you directly for coins. Only players created under your account can see these details.
-            </div>
-          </div>
-        </div>
-        <button
-          onClick={() => go("payment")}
-          className="btn-green px-5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap self-start sm:self-auto shadow-md"
-        >
-          Manage UPI &amp; QR
-        </button>
-      </div>
-
-      {(me.role === "superadmin" || me.role === "admin") && (
-        <div className="card p-5 mt-4 bg-gradient-to-r from-emerald-500/10 via-emerald-400/5 to-transparent border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-[#25d366] grid place-items-center shrink-0 shadow-lg">
-              <MessageCircle size={24} />
-            </div>
-            <div>
-              <div className="font-semibold text-sm text-white flex items-center gap-2">
-                <span>Player ID WhatsApp Desk</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  Login Page
-                </span>
-              </div>
-              <div className="text-xs text-white/60 mt-0.5">
-                Update the official WhatsApp number &amp; pre-filled message for player &quot;Contact for ID&quot; buttons on the login screen.
-              </div>
-            </div>
-          </div>
+        <div className="flex gap-1.5 bg-[#0d1533] p-1 rounded-xl border border-blue-400/20">
+          {ctx.me.role === "superadmin" && (
+            <button
+              onClick={() => setTab("admins")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${tab === "admins" ? "bg-blue-600 text-white" : "text-slate-300 hover:text-white"}`}
+            >
+              <Crown size={14} /> Admins
+            </button>
+          )}
           <button
-            onClick={() => go("whatsapp")}
-            className="px-5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap self-start sm:self-auto shadow-md bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-2"
+            onClick={() => setTab("agents")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${tab === "agents" ? "bg-blue-600 text-white" : "text-slate-300 hover:text-white"}`}
           >
-            <MessageCircle size={15} /> Update WhatsApp
+            <Briefcase size={14} /> Agents
+          </button>
+          <button
+            onClick={() => setTab("network")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${tab === "network" ? "bg-blue-600 text-white" : "text-slate-300 hover:text-white"}`}
+          >
+            <Network size={14} /> Network Tree
           </button>
         </div>
-      )}
-    </>
+      </div>
+
+      {tab === "admins" && ctx.me.role === "superadmin" && <AccountsView key="admin" role="admin" {...ctx} />}
+      {tab === "agents" && <AccountsView key="agent" role="agent" {...ctx} />}
+      {tab === "network" && <NetworkView {...ctx} />}
+    </div>
   );
 }
 

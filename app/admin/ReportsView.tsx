@@ -161,6 +161,8 @@ interface ReportsViewProps {
   reload: () => Promise<void>;
   initialTab?: ReportSubTab;
   onOpenDetails?: (u: Account) => void;
+  hideTabs?: boolean;
+  titleOverride?: string;
 }
 
 export function ReportsView({
@@ -169,8 +171,13 @@ export function ReportsView({
   reload,
   initialTab = "account_statement",
   onOpenDetails,
+  hideTabs = false,
+  titleOverride,
 }: ReportsViewProps) {
   const [activeTab, setActiveTab] = useState<ReportSubTab>(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [dateRange, setDateRange] = useState<DateRange>("all");
   const [customStart, setCustomStart] = useState<string>("");
   const [customEnd, setCustomEnd] = useState<string>("");
@@ -578,7 +585,7 @@ export function ReportsView({
           </div>
           <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2 mt-0.5">
             <FileText size={24} className="text-sky-400" />
-            {REPORT_TABS_LIST.find((t) => t.id === activeTab)?.label || "Account Statement"}
+            {titleOverride || REPORT_TABS_LIST.find((t) => t.id === activeTab)?.label || "Account Statement"}
           </h1>
         </div>
 
@@ -652,6 +659,7 @@ export function ReportsView({
       </div>
 
       {/* Submenu Tabs Bar (Horizontal scrolling) */}
+      {!hideTabs && (
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
         {REPORT_TABS_LIST.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -671,6 +679,7 @@ export function ReportsView({
           );
         })}
       </div>
+      )}
 
       {/* Main Report Container */}
       <div className="card p-5 bg-[#0b102e] border border-white/10 rounded-2xl space-y-5">
