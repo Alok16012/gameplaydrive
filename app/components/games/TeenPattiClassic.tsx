@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, LogOut } from "lucide-react";
 import { inr, type Card as UiCard } from "../../lib/data";
 import { useStore } from "../../lib/store";
@@ -88,7 +88,7 @@ function Btn({ opt, label, amount, className, onClick, busy, pending, onBlocked 
         if (opt.ok) onClick();
         else if (opt.reason) onBlocked(opt.reason);
       }}
-      className={`h-11 w-full rounded-xl px-2 py-1 text-[11px] sm:text-xs font-bold border leading-tight flex flex-col items-center justify-center transition-all active:scale-95 duration-100 select-none ${className} ${opt.ok ? "cursor-pointer shadow-md" : "opacity-40 cursor-not-allowed"} ${pending ? "ring-2 ring-white/80 animate-pulse" : ""}`}
+      className={`h-11 md:h-10 w-full rounded-xl px-2 py-1 text-[11px] sm:text-xs font-bold border leading-tight flex flex-col items-center justify-center transition-transform active:scale-95 duration-100 select-none ${className} ${opt.ok ? "cursor-pointer shadow-md" : "opacity-40 cursor-not-allowed"} ${pending ? "ring-2 ring-white/80" : ""}`}
     >
       <span className="truncate max-w-full">{pending ? "…" : label}</span>
       {amount !== undefined && !pending && <span className="text-[11px] sm:text-xs font-semibold tabular-nums opacity-95">{inr(amount)}</span>}
@@ -162,7 +162,7 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
       }
     };
     const t = setInterval(poll, 1000);
-    const clock = setInterval(() => setNow(Date.now()), 250);
+    const clock = setInterval(() => setNow(Date.now()), 1000);
     return () => { alive = false; clearInterval(t); clearInterval(clock); };
   }, [buyIn, code, take]);
 
@@ -240,8 +240,15 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
   const mySeatNo = seats.find((s) => s.playerId === myId)?.seat ?? -1;
   // Clockwise from the seat after yours (play moves that way).
   // Everyone else: seated players, plus anyone still in the hand whose seat was given up (a bumped bot).
-  const unseated = (v?.players ?? []).filter((p) => !seats.some((s) => s.playerId === p.playerId)).map((p) => ({ seat: p.seat, playerId: p.playerId, name: p.name, emoji: "🤖", bot: p.bot, bal: null, away: false }));
-  const others = [...seats, ...unseated].filter((s) => s.playerId !== myId).sort((a, b) => ((a.seat - mySeatNo + 6) % 6) - ((b.seat - mySeatNo + 6) % 6)).slice(0, 5);
+  const others = useMemo(() => {
+    const unseated = (v?.players ?? [])
+      .filter((p) => !seats.some((s) => s.playerId === p.playerId))
+      .map((p) => ({ seat: p.seat, playerId: p.playerId, name: p.name, emoji: "🤖", bot: p.bot, bal: null, away: false }));
+    return [...seats, ...unseated]
+      .filter((s) => s.playerId !== myId)
+      .sort((a, b) => ((a.seat - mySeatNo + 6) % 6) - ((b.seat - mySeatNo + 6) % 6))
+      .slice(0, 5);
+  }, [v?.players, seats, myId, mySeatNo]);
   const inHand = (id: string) => v?.players.find((p) => p.playerId === id) ?? null;
   const liveHand = v?.phase === "PLAYING" || v?.phase === "SIDESHOW_PENDING";
   const turnSecs = (tbl?.rules.turnTimeoutMs ?? 15000) / 1000;
@@ -355,10 +362,11 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
   }
 
   return (
-    <LandscapeStage fit>
+    <LandscapeStage>
       <div className="relative w-full h-full flex flex-col select-none">
         {/* Top bar */}
-        <div className="h-11 shrink-0 flex items-center gap-2 px-3 bg-black/30">
+        <div className="h-11 md:h-12 shrink-0 flex items-center bg-black/30 px-3 md:px-6">
+          <div className="flex items-center gap-2 w-full max-w-6xl mx-auto">
           <button onClick={away} aria-label="Back to lobby (seat kept)" className="w-8 h-8 grid place-items-center rounded-full bg-white/10 active:scale-95 transition-transform"><ChevronLeft size={18} /></button>
           <HomeButton className="w-8 h-8 grid place-items-center rounded-full bg-white/10 active:scale-95 transition-transform" />
           <div className="leading-tight">
@@ -375,10 +383,12 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
             <Money n={total} className="text-sm font-semibold text-neon-400" />
             <button onClick={() => setMenuOpen(true)} className="text-[12px] text-white/60 flex items-center gap-1 active:scale-95 transition-transform"><LogOut size={13} /> Leave</button>
           </div>
+          </div>
         </div>
 
         {/* Table */}
-        <div className="relative flex-1 min-h-0 overflow-hidden">
+        <div className="relative flex-1 min-h-0 overflow-hidden flex items-center justify-center">
+          <div className="relative w-full h-full md:max-w-[960px] md:max-h-[600px]">
           {/* Flying coins animation for each chaal / bet */}
           {flyingCoins.map((coin) => (
             <div
@@ -453,7 +463,7 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
             const won = !!settled && settled.winners.some((w) => w.playerId === s.playerId);
             const tagText = p ? lastAction(s.playerId) : null;
             return (
-              <div key={s.playerId} className={`absolute flex items-center gap-2 z-10 transition-all duration-300 ${box.reverse ? "flex-row-reverse" : ""} ${won ? "drop-shadow-[0_0_14px_rgba(253,224,71,.8)]" : ""}`} style={box.style}>
+              <div key={s.playerId} className={`absolute flex items-center gap-2 z-10 transition-opacity duration-300 ${box.reverse ? "flex-row-reverse" : ""} ${won ? "ring-2 ring-amber-400/80 rounded-2xl p-1 bg-amber-500/10" : ""}`} style={box.style}>
                 <div className="flex flex-col items-center">
                   <TimerAvatar emoji={s.emoji} size={44} active={turn} left={turn ? secsTo(v!.turnDeadline) : 0} dim={!p || p.status === "PACKED" || s.away} total={turnSecs} dealer={p?.isDealer} />
                   <div className={`mt-1 px-2.5 py-0.5 rounded-lg bg-black/70 border text-center max-w-[104px] transition-colors ${turn ? "border-neon-400/60 shadow-[0_0_10px_rgba(74,222,128,0.25)]" : "border-white/10"}`}>
@@ -510,7 +520,7 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
                   title={me?.canSee?.ok ? "Tap cards to see" : undefined}
                 >
                   {(myCards ?? [undefined, undefined, undefined]).map((c, i) => (
-                    <PlayingCard key={i} card={c ? ui(c) : undefined} faceDown={!c} size="lg" className={`w-[60px]! h-[84px]! sm:w-[66px]! sm:h-[92px]! text-base! transition-all duration-300 ${c ? "flip" : ""} ${meInHand.status === "PACKED" ? "opacity-50" : ""}`} style={{ transform: `rotate(${(i - 1) * 7}deg) translateY(${Math.abs(i - 1) * 5}px)` }} />
+                    <PlayingCard key={i} card={c ? ui(c) : undefined} faceDown={!c} size="lg" className={`w-[60px]! h-[84px]! sm:w-[66px]! sm:h-[92px]! lg:w-[68px]! lg:h-[96px]! text-base! transition-transform duration-300 ${c ? "flip" : ""} ${meInHand.status === "PACKED" ? "opacity-50" : ""}`} style={{ transform: `rotate(${(i - 1) * 7}deg) translateY(${Math.abs(i - 1) * 5}px)` }} />
                   ))}
                 </div>
                 <div className="mt-1.5 text-[11px] sm:text-[12px] text-white/90 bg-black/60 border border-white/10 rounded-full px-3 py-0.5">
@@ -537,12 +547,13 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
               ))}
             </div>
           )}
+          </div>
         </div>
 
         {/* Action bar — equal-sized 6-button grid */}
-        <div className="h-16 shrink-0 flex items-center px-2 sm:px-4 bg-black/50 border-t border-white/10">
+        <div className="h-16 md:h-14 shrink-0 flex items-center px-2 sm:px-4 bg-black/50 border-t border-white/10">
           {me?.inHand && meInHand?.status === "ACTIVE" && liveHand ? (
-            <div className="grid grid-cols-6 gap-1.5 sm:gap-2.5 w-full max-w-4xl mx-auto">
+            <div className="grid grid-cols-6 gap-1.5 sm:gap-2.5 w-full max-w-4xl md:max-w-2xl mx-auto">
               <Btn opt={me.pack} label="Pack" className="bg-[#8b1d2c] border-rose-400/25" onClick={() => act("PACK")} busy={busy} pending={pending?.type === "PACK"} onBlocked={showToast} />
               <Btn opt={me.sideshow} label="Side Show" amount={me.sideshow.ok ? me.sideshow.amount : undefined} className="bg-fuchsia-700 border-fuchsia-300/30" onClick={() => act("SIDESHOW_REQUEST")} busy={busy} pending={pending?.type === "SIDESHOW_REQUEST"} onBlocked={showToast} />
               <Btn opt={me.show} label="Show" amount={me.show.ok ? me.show.amount : undefined} className="bg-amber-700 border-amber-300/30" onClick={() => act("SHOW")} busy={busy} pending={pending?.type === "SHOW"} onBlocked={showToast} />
@@ -554,7 +565,7 @@ export function TeenPattiClassic({ nav, buyIn, code, avoid }: { nav: Nav; buyIn:
                   if (me.canSee.ok) act("SEE_CARDS");
                   else if (me.canSee.reason) showToast(me.canSee.reason);
                 }}
-                className={`h-11 w-full rounded-xl px-2 py-1 text-[11px] sm:text-xs font-bold border border-sky-300/30 bg-sky-500 text-white shadow-md flex items-center justify-center transition-all active:scale-95 duration-100 select-none ${me.canSee.ok ? "hover:bg-sky-400 cursor-pointer ring-2 ring-sky-300/70 animate-pulse" : "opacity-40 cursor-not-allowed"}`}
+                className={`h-11 md:h-10 w-full rounded-xl px-2 py-1 text-[11px] sm:text-xs font-bold border border-sky-300/30 bg-sky-500 text-white shadow-md flex items-center justify-center transition-transform active:scale-95 duration-100 select-none ${me.canSee.ok ? "hover:bg-sky-400 cursor-pointer ring-2 ring-sky-300/70" : "opacity-40 cursor-not-allowed"}`}
               >
                 {pending?.type === "SEE_CARDS" ? "…" : me.seen ? "Seen ✓" : "See"}
               </button>
