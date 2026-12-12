@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ShieldCheck, Save, RefreshCw, Users, Gamepad2, Sliders, Percent, QrCode, MessageCircle } from "lucide-react";
+import { ShieldCheck, Save, RefreshCw, Users, Gamepad2, Sliders, Percent, QrCode } from "lucide-react";
 import { type Account, downline, ROLE_LABEL } from "../lib/hierarchy";
 import { apiFetch, errText, supabase } from "../lib/supabase";
 import type { AdminCtx, AdminPermissionsConfig, RolePermissions } from "./adminTypes";
@@ -11,7 +11,6 @@ import { OutcomeControlView } from "./OutcomeControlView";
 import { RtpView } from "./RtpView";
 import { JiliAdmin } from "./JiliAdmin";
 import { AgentPaymentView } from "./AgentPaymentView";
-import { SupportCard } from "./SupportCard";
 import { PrivateTablesReport } from "./PrivateTablesReport";
 
 const PERM_LABELS: { key: keyof RolePermissions; label: string; desc: string }[] = [
@@ -328,41 +327,18 @@ export function GameSettingsView({
 }
 
 export function SystemSettingsView({ me }: AdminCtx) {
-  const [tab, setTab] = useState<"upi" | "whatsapp">("upi");
   return (
     <div className="space-y-6">
       <PageHeader
-        title="System Settings"
-        subtitle="Manage deposit UPI / QR payment details and player support WhatsApp desk."
+        title="UPI & QR Code Settings"
+        subtitle="Manage your deposit UPI ID and QR code for player payments."
         right={
-          <div className="flex gap-1.5 bg-[#0d1533] p-1 rounded-xl border border-blue-400/20">
-            <button
-              onClick={() => setTab("upi")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${
-                tab === "upi" ? "bg-blue-600 text-white" : "text-slate-300 hover:text-white"
-              }`}
-            >
-              <QrCode size={14} /> UPI &amp; QR Code
-            </button>
-            {(me.role === "superadmin" || me.role === "admin") && (
-              <button
-                onClick={() => setTab("whatsapp")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${
-                  tab === "whatsapp" ? "bg-blue-600 text-white" : "text-slate-300 hover:text-white"
-                }`}
-              >
-                <MessageCircle size={14} /> WhatsApp Desk
-              </button>
-            )}
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600/20 border border-blue-400/30 text-xs font-semibold text-blue-200">
+            <QrCode size={14} /> UPI &amp; QR Code
           </div>
         }
       />
-      {tab === "upi" && <AgentPaymentView me={me} />}
-      {tab === "whatsapp" && (me.role === "superadmin" || me.role === "admin") && (
-        <div className="max-w-4xl">
-          <SupportCard me={me} />
-        </div>
-      )}
+      <AgentPaymentView me={me} />
     </div>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { SupportCard } from "./SupportCard";
 import { AlertsBadge, AlertsView } from "./AlertsView";
 import { keepOnline, recordLogin } from "../lib/loginEvent";
 import { useAutoUpdate } from "../lib/autoUpdate";
